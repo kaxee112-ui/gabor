@@ -6,6 +6,20 @@ data:
   interval: "1d"
   timezone: "America/New_York"   # minden időbélyeg tz-aware, erre normalizálva
   cache_dir: "data_cache"
+  exchange_timezone: "America/New_York"  # a tőzsde saját zónája (yfinance napi bar)
+  market_close: "16:00"   # napi bar időbélyege = zárás (ekkortól ismert a close)
+  price_cache_ttl: "12h"  # nyitott időszaknál (end=null) ennyi után újratölt
+  news:
+    provider: "alphavantage"
+    start: "2024-01-01"   # az AV korai hírarchívuma ritkás
+    # Az AV time_published zónája nem dokumentált egyértelműen. A New York-i
+    # értelmezés a konzervatív (a hír nem kerülhet korábbra a valóságnál).
+    source_timezone: "America/New_York"
+    cache_ttl: "24h"      # ingyenes csomag ~25 lekérés/nap: ne kérjük le újra
+    limit: 1000           # hír / lekérés (AV maximum)
+    max_pages: 3          # lapozási korlát tickerenként (= max lekérés)
+    min_relevance: 0.0    # AV relevance_score alsó küszöb (0..1)
+    request_pause: 1.5    # mp két lapozó lekérés között
 
 nlp:
   model: "vader"         # "vader" | "finbert"

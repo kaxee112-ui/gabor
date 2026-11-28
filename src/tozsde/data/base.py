@@ -1,5 +1,4 @@
-"""Adatforrás-interfészek. A konkrét implementációk (yfinance, Alpha Vantage)
-a következő lépésben készülnek, de mind ezt a szerződést teljesítik.
+"""Adatforrás-interfészek. Implementációk: yfinance_provider.py, alphavantage.py.
 
 Szerződés (minden implementációra kötelező):
     * Az index tz-aware DatetimeIndex, a config `data.timezone` zónájára normalizálva.

@@ -1,4 +1,4 @@
-"""Adatforrás-interfészek. Implementációk: yfinance_provider.py, alphavantage.py.
+"""Adatforrás-interfészek. Implementációk: yfinance_provider.py, finnhub.py, alphavantage.py.
 
 Szerződés (minden implementációra kötelező):
     * Az index tz-aware DatetimeIndex, a config `data.timezone` zónájára normalizálva.
@@ -14,6 +14,19 @@ import pandas as pd
 
 PRICE_COLUMNS = ["open", "high", "low", "close", "adj_close", "volume"]
 NEWS_COLUMNS = ["published_at", "ticker", "headline", "summary", "source", "url"]
+
+
+class DataSourceError(RuntimeError):
+    """Közös ős minden adatforrás-hibához (a hívó egy helyen elkaphatja)."""
+
+
+class RateLimitError(DataSourceError):
+    """Elfogyott a forrás kvótája (perc- vagy napi limit). Később újrapróbálható."""
+
+
+class AccessDeniedError(DataSourceError):
+    """A kulcs nem jogosult erre a végpontra / adatra (pl. prémium végpont,
+    érvénytelen kulcs). Újrapróbálással nem javul."""
 
 
 class PriceProvider(ABC):

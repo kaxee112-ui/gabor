@@ -13,6 +13,11 @@ Look-ahead védelem:
     * Az AV saját hangulatpontszámait (`av_*` oszlopok) is megtartjuk
       összehasonlításra, de a saját NLP modellünk lesz az elsődleges.
 
+FIGYELEM (2026-11): a NEWS_SENTIMENT ingyenes kulccsal "This is a premium
+endpoint" választ ad, csak fizetős csomaggal használható. Ingyenes hírforrás:
+`finnhub.py`. Ez a provider akkor kell, ha van prémium Alpha Vantage kulcsod
+(config: data.news.provider = "alphavantage").
+
 Kvóta: az ingyenes csomag kb. napi 25 lekérés. Ezért:
     * minden sikeres választ a `data_cache/`-be mentünk,
     * hibás / kvóta-üzenetes választ soha nem cache-elünk,
@@ -27,7 +32,8 @@ from typing import Any, Protocol
 import pandas as pd
 
 from ..config import get_secret
-from .base import NEWS_COLUMNS, NewsProvider
+from .base import (NEWS_COLUMNS, AccessDeniedError, DataSourceError, NewsProvider,
+                   RateLimitError as _BaseRateLimitError)
 from .cache import DataCache, is_closed_period
 
 log = logging.getLogger(__name__)
@@ -37,12 +43,17 @@ API_KEY_ENV = "ALPHAVANTAGE_API_KEY"
 EXTRA_COLUMNS = ["av_overall_sentiment", "av_ticker_sentiment", "av_relevance"]
 
 
-class AlphaVantageError(RuntimeError):
+class AlphaVantageError(DataSourceError):
     """Az Alpha Vantage hibát vagy figyelmeztetést adott vissza."""
 
 
-class RateLimitError(AlphaVantageError):
+class RateLimitError(AlphaVantageError, _BaseRateLimitError):
     """Elfogyott a napi / percenkénti kvóta."""
+
+
+class PremiumEndpointError(AlphaVantageError, AccessDeniedError):
+    """A végpont (vagy a kért paraméter) csak fizetős kulccsal érhető el.
+    Újrapróbálással nem javul, ezért nem is próbáljuk újra."""
 
 
 class _Session(Protocol):
@@ -145,7 +156,12 @@ class AlphaVantageNewsProvider(NewsProvider):
         msg = payload.get("Note") or payload.get("Information") or payload.get("Error Message")
         if msg:
             low = str(msg).lower()
-            if "rate limit" in low or "per day" in low or "frequency" in low or "premium" in low:
+            # a prémium üzenetet előbb kell vizsgálni: az is említhet "rate limit"-et
+            if "premium endpoint" in low or "premium plan" in low:
+                raise PremiumEndpointError(
+                    f"Alpha Vantage: prémium végpont, az ingyenes kulcs nem jogosult rá. "
+                    f"Használd a Finnhub forrást (data.news.provider: finnhub). Üzenet: {msg}")
+            if "rate limit" in low or "per day" in low or "requests per" in low or "frequency" in low:
                 raise RateLimitError(f"Alpha Vantage kvóta: {msg}")
             raise AlphaVantageError(f"Alpha Vantage hiba: {msg}")
         raise AlphaVantageError(f"Váratlan válasz, kulcsok: {sorted(payload)}")

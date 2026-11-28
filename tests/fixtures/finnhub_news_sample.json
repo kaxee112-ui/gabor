@@ -1,0 +1,18 @@
+[
+  {"category": "company", "datetime": 1705329000, "headline": "Apple unveils new product line",
+   "id": 101, "image": "", "related": "AAPL", "source": "Example Wire",
+   "summary": "Apple announced ...", "url": "https://example.com/f1"},
+  {"category": "company", "datetime": 1705329000, "headline": "Apple unveils new product line (dup)",
+   "id": 102, "image": "", "related": "AAPL", "source": "Example Wire",
+   "summary": "duplicate", "url": "https://example.com/f1"},
+  {"category": "company", "datetime": 1705356300, "headline": "Tech stocks slide after close",
+   "id": 103, "image": "", "related": "AAPL", "source": "Example Daily",
+   "summary": "After-hours selloff ...", "url": "https://example.com/f2"},
+  {"category": "company", "datetime": 1705323600, "headline": "Pre-market note",
+   "id": 104, "image": "", "related": "AAPL", "source": "Example Wire",
+   "summary": "Pre-market ...", "url": "https://example.com/f0"},
+  {"category": "company", "datetime": 0, "headline": "Broken timestamp",
+   "id": 105, "image": "", "related": "AAPL", "source": "X", "summary": "", "url": "https://example.com/bad"},
+  {"category": "company", "datetime": 1705000000, "headline": "Outside requested window",
+   "id": 106, "image": "", "related": "AAPL", "source": "X", "summary": "", "url": "https://example.com/old"}
+]

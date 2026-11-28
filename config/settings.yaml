@@ -10,16 +10,23 @@ data:
   market_close: "16:00"   # napi bar időbélyege = zárás (ekkortól ismert a close)
   price_cache_ttl: "12h"  # nyitott időszaknál (end=null) ennyi után újratölt
   news:
-    provider: "alphavantage"
-    start: "2024-01-01"   # az AV korai hírarchívuma ritkás
-    # Az AV time_published zónája nem dokumentált egyértelműen. A New York-i
-    # értelmezés a konzervatív (a hír nem kerülhet korábbra a valóságnál).
-    source_timezone: "America/New_York"
-    cache_ttl: "24h"      # ingyenes csomag ~25 lekérés/nap: ne kérjük le újra
-    limit: 1000           # hír / lekérés (AV maximum)
-    max_pages: 3          # lapozási korlát tickerenként (= max lekérés)
-    min_relevance: 0.0    # AV relevance_score alsó küszöb (0..1)
-    request_pause: 1.5    # mp két lapozó lekérés között
+    # "finnhub": ingyenes kulccsal működik (~1 év múlt, 60 lekérés/perc).
+    # "alphavantage": a NEWS_SENTIMENT 2026-tól csak prémium kulccsal megy.
+    provider: "finnhub"
+    start: null           # null = mai nap - 365 nap (Finnhub ingyenes határa)
+    cache_ttl: "24h"      # nyitott időszaknál ennyi után tölt újra
+    finnhub:
+      chunk_days: 7       # ennyi napos ablakokra bontva kérdez (találatkorlát miatt)
+      split_threshold: 200  # ha egy ablak ennyi hírt ad, felezi és újrakéri (csonkolás ellen)
+      request_pause: 1.1  # mp két lekérés között (60/perc limit)
+    alphavantage:
+      # Az AV time_published zónája nem dokumentált egyértelműen. A New York-i
+      # értelmezés a konzervatív (a hír nem kerülhet korábbra a valóságnál).
+      source_timezone: "America/New_York"
+      limit: 1000         # hír / lekérés (AV maximum)
+      max_pages: 3        # lapozási korlát tickerenként (= max lekérés)
+      min_relevance: 0.0  # AV relevance_score alsó küszöb (0..1)
+      request_pause: 1.5
 
 nlp:
   model: "vader"         # "vader" | "finbert"

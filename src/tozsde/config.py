@@ -29,7 +29,8 @@ def load_env(path: str | Path = DEFAULT_ENV_FILE) -> bool:
     """
     from dotenv import load_dotenv
 
-    return bool(load_dotenv(path, override=False))
+    # utf-8-sig: a Windows Jegyzettömb BOM-mal is menthet, ami elrontaná az első kulcs nevét
+    return bool(load_dotenv(path, override=False, encoding="utf-8-sig"))
 
 
 def get_secret(name: str, env_file: str | Path | None = None) -> str | None:

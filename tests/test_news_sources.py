@@ -88,7 +88,7 @@ def test_finnhub_windows_cover_range_without_overlap():
 
 def test_finnhub_request_params_and_chunking():
     s = FakeSession([], [], [])
-    _fh(s, chunk_days=30).get_news("aapl", "2024-01-01", "2024-03-10")
+    _fh(s, chunk_days=30, split_threshold=1000).get_news("aapl", "2024-01-01", "2024-03-10")
     assert len(s.calls) == 3
     assert s.calls[0] == {"symbol": "AAPL", "from": "2024-01-01", "to": "2024-01-30", "token": "TEST"}
 
@@ -188,3 +188,46 @@ def test_cli_price_error_does_not_stop_others(monkeypatch):
     news = StubNews({})
     code = _run_cli(monkeypatch, news, prices=StubPrices(fail={"AAPL"}))
     assert code == 1 and news.calls == ["AAPL", "MSFT", "NVDA"]
+
+
+def _item(ts, i):
+    return {"category": "company", "datetime": int(ts.timestamp()), "headline": f"h{i}",
+            "id": i, "related": "AAPL", "source": "X", "summary": "", "url": f"https://e.com/{i}"}
+
+
+class CappedFinnhub:
+    """Valósághű álszerver: ablakonként legfeljebb `cap` hírt ad, a legfrissebbeket."""
+
+    def __init__(self, items, cap):
+        self.items, self.cap, self.calls = items, cap, []
+
+    def get(self, url, params, timeout):
+        self.calls.append(dict(params))
+        lo = pd.Timestamp(params["from"], tz="UTC")
+        hi = pd.Timestamp(params["to"], tz="UTC") + pd.Timedelta(days=1)
+        sel = [it for it in self.items if lo.timestamp() <= it["datetime"] < hi.timestamp()]
+        sel.sort(key=lambda it: it["datetime"], reverse=True)
+        return FakeResp(sel[:self.cap])
+
+
+def test_finnhub_splits_truncated_windows():
+    # 20 nap, napi 10 hír (12:00 UTC-kor), szerver-korlát 50 / lekérés
+    days = pd.date_range("2024-01-01 12:00", periods=20, freq="D", tz="UTC")
+    items = [_item(d + pd.Timedelta(minutes=k), i * 10 + k)
+             for i, d in enumerate(days) for k in range(10)]
+    srv = CappedFinnhub(items, cap=50)
+    p = FinnhubNewsProvider(api_key="T", session=srv, request_pause=0, timezone="UTC",
+                            chunk_days=20, split_threshold=50)
+    df = p.get_news("AAPL", "2024-01-01", "2024-01-20")
+    assert len(df) == 200                     # semmi nem veszett el
+    assert df["published_at"].iloc[0] == days[0]
+    assert len(srv.calls) > 1
+
+
+def test_finnhub_without_split_would_lose_data():
+    days = pd.date_range("2024-01-01 12:00", periods=20, freq="D", tz="UTC")
+    items = [_item(d + pd.Timedelta(minutes=k), i * 10 + k)
+             for i, d in enumerate(days) for k in range(10)]
+    p = FinnhubNewsProvider(api_key="T", session=CappedFinnhub(items, cap=50), request_pause=0,
+                            timezone="UTC", chunk_days=20, split_threshold=10_000)
+    assert len(p.get_news("AAPL", "2024-01-01", "2024-01-20")) == 50  # ez volt a hiba

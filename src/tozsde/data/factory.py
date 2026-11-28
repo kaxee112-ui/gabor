@@ -42,7 +42,8 @@ def news_provider_from_config(cfg: dict[str, Any], provider: str | None = None) 
         return FinnhubNewsProvider(
             timezone=d["timezone"], cache=_cache(cfg),
             cache_ttl=n.get("cache_ttl", "24h"),
-            chunk_days=f.get("chunk_days", 30),
+            chunk_days=f.get("chunk_days", 7),
+            split_threshold=f.get("split_threshold", 200),
             request_pause=f.get("request_pause", 1.1),
         )
     if name == "alphavantage":

@@ -10,8 +10,10 @@ Look-ahead védelem:
 
 Korlátok az ingyenes csomagban (2026-11 állapot, változhat):
     * kb. 1 év visszamenőleges hír, 60 lekérés/perc;
-    * egy lekérés találatszáma korlátos, ezért az időszakot `chunk_days` napos
-      ablakokra bontjuk (alapból 30 nap = kb. 13 lekérés / ticker / év).
+    * egy lekérés találatszáma korlátos (élesben ~250, a legfrissebbek), ezért
+      az időszakot `chunk_days` napos ablakokra bontjuk (alapból 7 nap), és ha
+      egy ablak eléri a `split_threshold` darabot, kettévágjuk és újrakérjük.
+      Így egy ablak eleje sem marad ki csendben.
 """
 from __future__ import annotations
 
@@ -53,7 +55,8 @@ class FinnhubNewsProvider(NewsProvider):
                  timezone: str = "America/New_York",
                  cache: DataCache | None = None,
                  cache_ttl: str | pd.Timedelta = "24h",
-                 chunk_days: int = 30,
+                 chunk_days: int = 7,
+                 split_threshold: int = 200,
                  request_pause: float = 1.1,
                  session: Any | None = None,
                  timeout: float = 30.0):
@@ -62,6 +65,7 @@ class FinnhubNewsProvider(NewsProvider):
         self.cache = cache
         self.cache_ttl = pd.Timedelta(cache_ttl)
         self.chunk_days = int(chunk_days)
+        self.split_threshold = int(split_threshold)
         self.request_pause = float(request_pause)
         self.timeout = timeout
         self._session = session
@@ -73,7 +77,8 @@ class FinnhubNewsProvider(NewsProvider):
         key = None
         if self.cache is not None:
             key = DataCache.make_key("news_fh", ticker=ticker, start=start, end=end,
-                                     tz=self.timezone, chunk=self.chunk_days)
+                                     tz=self.timezone, chunk=self.chunk_days,
+                                     split=self.split_threshold)
             ttl = None if is_closed_period(end, self.timezone) else self.cache_ttl
             cached = self.cache.load(key, max_age=ttl)
             if cached is not None:
@@ -103,14 +108,30 @@ class FinnhubNewsProvider(NewsProvider):
 
         items: list[dict[str, Any]] = []
         first = True
-        for w0, w1 in self.windows(d0, d1, self.chunk_days):
+        # Csonkolás elleni védelem: a Finnhub egy lekérésre csak korlátos számú
+        # (legfrissebb) hírt ad. Ha egy ablak elérte a küszöböt, kettévágjuk és
+        # újrakérjük, különben az ablak eleje csendben hiányozna az adatból.
+        pending = list(self.windows(d0, d1, self.chunk_days))[::-1]
+        while pending:
+            w0, w1 = pending.pop()
             if not first:
                 time.sleep(self.request_pause)
             first = False
-            items.extend(self._request({"symbol": ticker.upper(),
-                                        "from": w0.strftime("%Y-%m-%d"),
-                                        "to": w1.strftime("%Y-%m-%d"),
-                                        "token": api_key}))
+            got = self._request({"symbol": ticker.upper(),
+                                 "from": w0.strftime("%Y-%m-%d"),
+                                 "to": w1.strftime("%Y-%m-%d"),
+                                 "token": api_key})
+            if len(got) >= self.split_threshold and w1 > w0:
+                mid = w0 + (w1 - w0) // 2
+                mid = mid.normalize()
+                log.debug("%s %s..%s: %d hír, ablak felezése", ticker, w0.date(), w1.date(), len(got))
+                pending.append((mid + pd.Timedelta(days=1), w1))
+                pending.append((w0, mid))
+                continue
+            if len(got) >= self.split_threshold:
+                log.warning("%s %s: egy napra is %d hír jött, lehet csonkolt.",
+                            ticker, w0.date(), len(got))
+            items.extend(got)
         df = self.parse(items, ticker)
         # a szerződés szerinti [start, end] napokra szűrünk (config zónában)
         lo = d0.tz_localize(self.timezone)

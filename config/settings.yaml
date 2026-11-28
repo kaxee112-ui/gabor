@@ -16,7 +16,8 @@ data:
     start: null           # null = mai nap - 365 nap (Finnhub ingyenes határa)
     cache_ttl: "24h"      # nyitott időszaknál ennyi után tölt újra
     finnhub:
-      chunk_days: 30      # ennyi napos ablakokra bontva kérdez (találatkorlát miatt)
+      chunk_days: 7       # ennyi napos ablakokra bontva kérdez (találatkorlát miatt)
+      split_threshold: 200  # ha egy ablak ennyi hírt ad, felezi és újrakéri (csonkolás ellen)
       request_pause: 1.1  # mp két lekérés között (60/perc limit)
     alphavantage:
       # Az AV time_published zónája nem dokumentált egyértelműen. A New York-i

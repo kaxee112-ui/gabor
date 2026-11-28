@@ -1,0 +1,52 @@
+{
+  "items": "4",
+  "sentiment_score_definition": "x <= -0.35: Bearish; ...",
+  "relevance_score_definition": "0 < x <= 1",
+  "feed": [
+    {
+      "title": "Apple unveils new product line",
+      "url": "https://example.com/a1",
+      "time_published": "20240115T143000",
+      "authors": ["Jane Doe"],
+      "summary": "Apple announced ...",
+      "source": "Example Wire",
+      "overall_sentiment_score": 0.31,
+      "ticker_sentiment": [
+        {"ticker": "AAPL", "relevance_score": "0.91", "ticker_sentiment_score": "0.42", "ticker_sentiment_label": "Bullish"}
+      ]
+    },
+    {
+      "title": "Apple unveils new product line (dup)",
+      "url": "https://example.com/a1",
+      "time_published": "20240115T143000",
+      "summary": "duplicate", "source": "Example Wire",
+      "overall_sentiment_score": 0.31,
+      "ticker_sentiment": [
+        {"ticker": "AAPL", "relevance_score": "0.91", "ticker_sentiment_score": "0.42", "ticker_sentiment_label": "Bullish"}
+      ]
+    },
+    {
+      "title": "Tech stocks slide after close",
+      "url": "https://example.com/a2",
+      "time_published": "20240115T170500",
+      "summary": "After-hours selloff ...",
+      "source": "Example Daily",
+      "overall_sentiment_score": -0.2,
+      "ticker_sentiment": [
+        {"ticker": "MSFT", "relevance_score": "0.5", "ticker_sentiment_score": "-0.1", "ticker_sentiment_label": "Neutral"},
+        {"ticker": "AAPL", "relevance_score": "0.05", "ticker_sentiment_score": "-0.3", "ticker_sentiment_label": "Somewhat-Bearish"}
+      ]
+    },
+    {
+      "title": "Earlier pre-market note",
+      "url": "https://example.com/a0",
+      "time_published": "20240115T080000",
+      "summary": "Pre-market ...",
+      "source": "Example Wire",
+      "overall_sentiment_score": "0.05",
+      "ticker_sentiment": [
+        {"ticker": "AAPL", "relevance_score": "0.6", "ticker_sentiment_score": "0.1", "ticker_sentiment_label": "Neutral"}
+      ]
+    }
+  ]
+}

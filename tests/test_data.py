@@ -216,3 +216,13 @@ def test_env_var_wins_over_env_file(tmp_path, monkeypatch):
 def test_is_closed_period():
     assert is_closed_period("2020-01-01", NY)
     assert not is_closed_period(None, NY)
+
+
+def test_env_file_with_bom_is_read(tmp_path, monkeypatch):
+    monkeypatch.delenv("TOZSDE_BOM_KEY", raising=False)
+    env = tmp_path / ".env"
+    env.write_bytes("TOZSDE_BOM_KEY=xyz\n".encode("utf-8-sig"))
+    try:
+        assert get_secret("TOZSDE_BOM_KEY", env_file=env) == "xyz"
+    finally:
+        os.environ.pop("TOZSDE_BOM_KEY", None)

@@ -29,12 +29,23 @@ data:
       request_pause: 1.5
 
 nlp:
-  model: "vader"         # "vader" | "finbert"
+  model: "vader"         # "vader" (gyors) | "finbert" (pontosabb, pip install -e ".[finbert]")
+  text_fields: ["headline", "summary"]   # ezekből a mezőkből pontozunk
+  cache_scores: true     # egy hírt csak egyszer pontoz (data_cache/sentiment_*.pkl)
   # Look-ahead védelem: a hír csak akkor használható, ha a döntés előtt
   # legalább ennyi idővel publikálták.
   min_news_lag: "1min"
-  # A napi döntés időpontja: ennél későbbi hír már csak a KÖVETKEZŐ napra hat.
+  # A napi döntés időpontja (tőzsdei zónában): ennél későbbi hír (és a zárás
+  # utáni, éjszakai, hétvégi hír) már csak a KÖVETKEZŐ kereskedési napra hat.
   decision_time: "15:30"
+  ewm_halflife: 3        # sentiment_ewm simítás felezési ideje, kereskedési napban
+  vader:
+    finance_lexicon: true   # kis pénzügyi kiegészítő szótár (upgrade, downgrade, miss...)
+  finbert:
+    model_name: "ProsusAI/finbert"
+    batch_size: 16
+    max_length: 256      # token; a hosszabb szöveg vége levágva
+    device: "cpu"
 
 backtest:
   initial_capital: 10000.0

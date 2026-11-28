@@ -1,5 +1,17 @@
-"""NLP modul: hír-hangulatelemzés (VADER / FinBERT) és időhelyes illesztés."""
-from .base import SentimentModel
-from .align import align_news_to_bars
+"""NLP modul: hír-hangulatelemzés (VADER / FinBERT) és időhelyes illesztés.
 
-__all__ = ["SentimentModel", "align_news_to_bars"]
+A FinBERT (transformers + torch) csak akkor töltődik be, ha használod.
+"""
+from .align import add_decision_time, align_news_to_bars, daily_sentiment
+from .base import SentimentModel
+from .cache import CachedSentimentModel
+from .finbert import FinBertModel
+from .pipeline import (build_sentiment_features, news_text, score_news,
+                       sentiment_model_from_config)
+from .vader import VaderModel
+
+__all__ = [
+    "SentimentModel", "VaderModel", "FinBertModel", "CachedSentimentModel",
+    "align_news_to_bars", "add_decision_time", "daily_sentiment",
+    "news_text", "score_news", "sentiment_model_from_config", "build_sentiment_features",
+]

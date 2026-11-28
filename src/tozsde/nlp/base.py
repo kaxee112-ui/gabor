@@ -10,9 +10,15 @@ import numpy as np
 class SentimentModel(ABC):
     """Szövegekhez [-1, 1] közötti hangulatpontszámot rendel.
 
-    Implementációk (később): VaderModel (gyors, szótáralapú),
-    FinBertModel (pénzügyi szövegre tanított transzformer, lassabb).
+    Implementációk: VaderModel (gyors, szótáralapú, vader.py),
+    FinBertModel (pénzügyi szövegre tanított transzformer, lassabb, finbert.py).
+    Bármelyik becsomagolható CachedSentimentModel-be (cache.py), hogy egy
+    szöveget csak egyszer kelljen pontozni.
     """
+
+    #: A modell + beállításai egyértelmű neve. A cache ezzel különíti el a
+    #: különböző modellek (vagy beállítások) pontszámait.
+    name: str = "base"
 
     @abstractmethod
     def score(self, texts: Sequence[str]) -> np.ndarray:

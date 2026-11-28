@@ -1,0 +1,51 @@
+# Központi beállítások. Minden modul innen olvas, kódban nincs "mágikus szám".
+data:
+  tickers: ["AAPL", "MSFT"]
+  start: "2018-01-01"
+  end: null              # null = mai nap
+  interval: "1d"
+  timezone: "America/New_York"   # minden időbélyeg tz-aware, erre normalizálva
+  cache_dir: "data_cache"
+
+nlp:
+  model: "vader"         # "vader" | "finbert"
+  # Look-ahead védelem: a hír csak akkor használható, ha a döntés előtt
+  # legalább ennyi idővel publikálták.
+  min_news_lag: "1min"
+  # A napi döntés időpontja: ennél későbbi hír már csak a KÖVETKEZŐ napra hat.
+  decision_time: "15:30"
+
+backtest:
+  initial_capital: 10000.0
+  # Költségek: soha ne legyenek nullák egy éles összehasonlításban.
+  commission_bps: 5      # jutalék, bázispont / oldal
+  spread_bps: 5          # teljes bid-ask spread, bázispont (fele terheli az oldalt)
+  slippage_bps: 5        # becsült csúszás, bázispont / oldal
+  # A jelzés t napon születik, a végrehajtás t+1 nyitón történik.
+  execution: "next_open"
+
+portfolio:
+  weighting: "inverse_vol"   # "equal" | "inverse_vol"
+  vol_lookback: 63
+  target_vol: 0.15           # évesített célvolatilitás (null = kikapcsolva)
+  rebalance: "weekly"        # ritkább újrasúlyozás = kevesebb költség
+
+risk:
+  stop_loss_pct: 0.05        # null = nincs stop
+  take_profit_pct: null
+  trailing_stop: false
+  max_position_weight: 0.25
+  max_gross_exposure: 1.0    # 1.0 = nincs tőkeáttétel
+  max_drawdown_stop: 0.20    # portfólió-szintű vészfék
+  cooldown_bars: 20
+
+metrics:
+  risk_free_rate: 0.0    # éves
+  periods_per_year: 252
+
+validation:
+  method: "walk_forward" # "walk_forward" | "timeseries_split"
+  n_splits: 5
+  train_size: 504        # ~2 év kereskedési nap
+  test_size: 126         # ~fél év
+  gap: 1                 # train és test között kihagyott napok (szivárgás ellen)

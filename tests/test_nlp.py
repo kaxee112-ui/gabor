@@ -270,3 +270,59 @@ def test_model_factory(tmp_path):
 def test_score_news_adds_column():
     df = pd.DataFrame({"headline": ["good", "bad"], "summary": ["", ""]})
     assert score_news(df, FakeModel())["sentiment"].tolist() == [1.0, -1.0]
+
+
+# ------------------------------------------------------ hírlefedettség --
+from tozsde.nlp import flag_news_quality, news_coverage_report  # noqa: E402
+
+
+def _daily_counts(counts, start="2024-03-01"):
+    days = pd.bdate_range(start, periods=len(counts))
+    bars = add_decision_time(_bars([d.strftime("%Y-%m-%d") for d in days]), "15:30")
+    times, scores = [], []
+    for d, c in zip(days, counts):
+        for k in range(c):
+            times.append(f"{d.date()} 10:{k % 60:02d}:{k // 60:02d}")
+            scores.append(0.1)
+    news = _news(times, scores)
+    return daily_sentiment(bars, news, coverage_start=f"{days[0].date()} 00:00"), news
+
+
+def test_low_news_day_flagged_using_only_past():
+    counts = [20] * 10 + [2] + [20] * 3
+    daily, news = _daily_counts(counts)
+    q = flag_news_quality(daily, news, window=5, min_periods=3, low_ratio=0.25)
+    assert q["news_low"].tolist() == [False] * 10 + [True] + [False] * 3
+    assert not q["sentiment_reliable"].iloc[10] and q["sentiment_reliable"].iloc[9]
+    assert q["news_baseline"].iloc[:3].isna().all()        # kevés múlt: nincs ítélet
+    # look-ahead: a jövő megváltoztatása a múltbeli jelzést nem érinti
+    daily2, news2 = _daily_counts(counts[:11] + [0, 0, 0])
+    q2 = flag_news_quality(daily2, news2, window=5, min_periods=3)
+    pd.testing.assert_frame_equal(q.iloc[:11][["news_baseline", "news_low"]],
+                                  q2.iloc[:11][["news_baseline", "news_low"]])
+
+
+def test_capped_calendar_day_flagged_but_not_weekend_sum():
+    bars = add_decision_time(_bars(["2024-03-01", "2024-03-04", "2024-03-05"]), "15:30")
+    times = ([f"2024-03-02 {h:02d}:00" for h in range(3)] + [f"2024-03-03 {h:02d}:00" for h in range(3)]
+             + [f"2024-03-05 0{h // 60}:{h % 60:02d}" for h in range(5)])
+    news = _news(times, [0.0] * len(times))
+    daily = daily_sentiment(bars, news, coverage_start="2024-03-01")
+    q = flag_news_quality(daily, news, cap_count=5)
+    # hétfő: 6 hír két hétvégi napról -> nem gyanús; kedd: egy naptári napon 5 -> gyanús
+    assert q["news_capped"].tolist() == [False, False, True]
+    assert q["sentiment_reliable"].tolist() == [False, True, False]   # péntek: nem volt hír
+
+
+def test_coverage_report_shows_monthly_drop():
+    times = [f"2024-07-{d:02d} 10:00" for d in range(1, 29)] * 3 + ["2024-08-05 10:00"]
+    rep = news_coverage_report(_news(times, [0.0] * len(times)), cap_count=3)
+    assert rep["news"].tolist() == [84, 1]
+    assert rep["capped_days"].tolist() == [28, 0]
+
+
+def test_pipeline_has_quality_columns():
+    items = json.loads((FIXTURES / "finnhub_news_sample.json").read_text(encoding="utf-8"))
+    news = FinnhubNewsProvider(api_key="T").parse(items, "AAPL")
+    feat = build_sentiment_features(_bars(), news, FakeModel(), load_config())
+    assert {"news_low", "news_capped", "sentiment_reliable", "news_baseline"} <= set(feat.columns)

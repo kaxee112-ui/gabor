@@ -11,6 +11,7 @@ from ..config import PROJECT_ROOT
 from .align import add_decision_time, daily_sentiment
 from .base import SentimentModel
 from .cache import CachedSentimentModel
+from .quality import flag_news_quality
 
 MODELS = ("vader", "finbert")
 
@@ -58,12 +59,15 @@ def build_sentiment_features(prices: pd.DataFrame, news: pd.DataFrame,
     """Árfolyam-barok + napi hír-hangulat oszlopok, look-ahead nélkül.
 
     Visszaad: a `prices` másolata decision_time, news_count, sentiment_mean,
-    sentiment_ewm oszlopokkal (lásd align.daily_sentiment).
+    sentiment_ewm (align.daily_sentiment), valamint news_baseline, news_low,
+    news_capped, sentiment_reliable (quality.flag_news_quality) oszlopokkal.
     """
     n = cfg.get("nlp", {})
     d = cfg.get("data", {})
     scored = score_news(news, model, n.get("text_fields", ("headline", "summary")))
     bars = add_decision_time(prices, n.get("decision_time", "15:30"),
                              d.get("exchange_timezone", d.get("timezone", "America/New_York")))
-    return daily_sentiment(bars, scored, min_news_lag=n.get("min_news_lag", "1min"),
-                           ewm_halflife=n.get("ewm_halflife", 3.0))
+    lag = n.get("min_news_lag", "1min")
+    daily = daily_sentiment(bars, scored, min_news_lag=lag,
+                            ewm_halflife=n.get("ewm_halflife", 3.0))
+    return flag_news_quality(daily, scored, min_news_lag=lag, **n.get("quality", {}))

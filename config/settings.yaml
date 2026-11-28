@@ -39,6 +39,11 @@ nlp:
   # utáni, éjszakai, hétvégi hír) már csak a KÖVETKEZŐ kereskedési napra hat.
   decision_time: "15:30"
   ewm_halflife: 3        # sentiment_ewm simítás felezési ideje, kereskedési napban
+  quality:               # hiányos / csonkolt hírnapok jelzése (sentiment_reliable)
+    window: 20           # a "szokásos" hírszám: az előző ennyi nap mediánja (csak múlt)
+    min_periods: 5
+    low_ratio: 0.25      # ennél kisebb arány a mediánhoz képest = gyanúsan kevés (news_low)
+    cap_count: 200       # egy naptári napon ennyi hír felett lehet, hogy a forrás levágta
   vader:
     finance_lexicon: true   # kis pénzügyi kiegészítő szótár (upgrade, downgrade, miss...)
   finbert:

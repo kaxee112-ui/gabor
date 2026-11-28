@@ -18,6 +18,7 @@ from pathlib import Path
 from ..config import PROJECT_ROOT, load_config
 from ..data import default_news_start, news_provider_from_config, price_provider_from_config
 from .pipeline import MODELS, build_sentiment_features, sentiment_model_from_config
+from .quality import news_coverage_report
 
 
 def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
@@ -56,7 +57,12 @@ def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
         covered = feat["news_count"].notna()
         print(f"\n[hangulat] {t}: {len(news)} hír, {int(covered.sum())} kereskedési nap, "
               f"{secs:.1f} mp ({model.name}) -> {path}")
-        cols = ["close", "news_count", "sentiment_mean", "sentiment_ewm"]
+        cap = cfg.get("nlp", {}).get("quality", {}).get("cap_count", 200)
+        print("Havi hírlefedettség (hirtelen visszaesés vagy capped_days > 0 = hiányos adat):")
+        print(news_coverage_report(news, cap_count=cap).to_string())
+        unreliable = int((covered & ~feat["sentiment_reliable"].astype(bool)).sum())
+        print(f"Megbízhatatlan hangulatú napok (nincs hír / gyanúsan kevés / csonkolt): {unreliable}")
+        cols = ["close", "news_count", "sentiment_mean", "sentiment_ewm", "sentiment_reliable"]
         print(feat[cols].tail(args.show).round(3).to_string())
     print("\nEmlékeztető: a hangulat csak egy jelzés a sok közül; jutalék, spread és "
           "slippage nélkül semmilyen stratégia eredménye nem értelmezhető.")

@@ -86,6 +86,10 @@ Tickerenként a `data_cache/sentiment_daily_<TICKER>_<modell>.csv` fájlba írja
 * `news_count`: hány hír vált ismertté az előző döntés óta (0 = nem volt hír);
 * `sentiment_mean`: ezek átlagos hangulata, -1 (negatív) ... +1 (pozitív); hír nélkül üres;
 * `sentiment_ewm`: simított hangulat (felezési idő `nlp.ewm_halflife` nap), hír nélkül 0 felé halványul.
+* `sentiment_reliable`: használható-e aznap a hangulat. Hamis, ha nem volt hír, ha a hírszám
+  gyanúsan kevés (`news_low`: az előző 20 nap mediánjának negyede alatt), vagy ha egy naptári
+  napon 200+ hír jött, amit a forrás levághatott (`news_capped`). Beállítás: `nlp.quality`.
+  A parancssor havi hírlefedettséget is kiír, így egy kimaradt hónap azonnal látszik.
 
 Look-ahead védelem (`nlp/align.py`):
 

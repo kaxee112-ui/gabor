@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..backtest import backtest_kwargs_from_config, strategy_from_config
-from ..backtest.__main__ import _fmt
+from ..backtest.__main__ import _fmt, model_tag
 from ..backtest.pipeline import load_sentiment_data
 from ..config import PROJECT_ROOT, load_config
 from ..nlp import sentiment_model_from_config
@@ -94,11 +94,12 @@ def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
     out_dir = Path(d.get("cache_dir", "data_cache"))
     out_dir = out_dir if out_dir.is_absolute() else PROJECT_ROOT / out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    wf.folds.to_csv(out_dir / "walkforward_folds.csv", index=False)
+    tag = model_tag(model.name)  # modellenként külön fájl
+    wf.folds.to_csv(out_dir / f"walkforward_folds_{tag}.csv", index=False)
     pd.DataFrame({"hir_hangulat": wf.oos_returns, "mindig_long": wf.oos_benchmark}) \
-        .to_csv(out_dir / "walkforward_oos_returns.csv")
-    print(f"\nSzakaszok: {out_dir / 'walkforward_folds.csv'}")
-    print(f"Napi out-of-sample hozam: {out_dir / 'walkforward_oos_returns.csv'}")
+        .to_csv(out_dir / f"walkforward_oos_returns_{tag}.csv")
+    print(f"\nSzakaszok: {out_dir / f'walkforward_folds_{tag}.csv'}")
+    print(f"Napi out-of-sample hozam: {out_dir / f'walkforward_oos_returns_{tag}.csv'}")
 
     print("\nÉrtelmezés:")
     gap = m["mean_train_sharpe"] - m["mean_test_sharpe"]

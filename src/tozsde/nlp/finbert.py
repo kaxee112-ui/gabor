@@ -72,6 +72,8 @@ class FinBertModel(SentimentModel):
         self._load()
         pos = self._label_index("positive")
         neg = self._label_index("negative")
+        # Hossz szerint rendezve kevesebb a kitöltés (padding): gyorsabb CPU-n.
+        todo.sort(key=lambda i: len(texts[i]))
         for k in range(0, len(todo), self.batch_size):
             idx = todo[k:k + self.batch_size]
             p = self._probs([texts[i] for i in idx])

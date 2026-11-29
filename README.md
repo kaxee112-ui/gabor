@@ -80,6 +80,19 @@ pip install -e ".[finbert]"             # egyszer, ha FinBERT-et is szeretnél (
 python -m tozsde.nlp --model finbert    # pontosabb, CPU-n lassabb; első futáskor letölti a modellt
 ```
 
+FinBERT telepítése Windowson, csak CPU-s torch-csal (kisebb, nem kell videokártya):
+
+```bash
+.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python.exe -m pip install -e ".[finbert]"
+```
+
+* Az első FinBERT-futás minden hírt pontoz (kb. 1 év, 2 ticker, ~40 ezer hír: CPU-n
+  akár fél-egy óra). 1000 hírenként ment és kiírja, mennyi van még hátra; megszakítás
+  után onnan folytatja. A következő futások már a cache-ből olvasnak.
+* Összevetés: `python -m tozsde.backtest --model finbert` és
+  `python -m tozsde.validation --model finbert`, ugyanazokkal a szabályokkal, mint VADER-rel.
+
 Tickerenként a `data_cache/sentiment_daily_<TICKER>_<modell>.csv` fájlba írja a napi táblát,
 és kiírja az utolsó napokat. Oszlopok:
 
@@ -117,7 +130,7 @@ python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
 
 Kiírja a két stratégia mutatóit egymás mellett (nettó és költség előtti hozam, CAGR, **Sharpe,
 Sortino, Max Drawdown, Profit Factor**, kitettség, éves költség, kötésszám, nyerő arány, stopok),
-a legutóbbi jelzést tickerenként, és a `data_cache/backtest_equity.csv` / `backtest_trades.csv`
+a legutóbbi jelzést tickerenként, és a `data_cache/backtest_equity_<modell>.csv` / `backtest_trades_<modell>.csv`
 fájlokba menti a tőkegörbét és a kötéseket. Az értékelési időszak az, amikortól minden tickernek
 van hírlefedettsége (kb. 1 év); az ár előtte `backtest.warmup_days` napig csak bemelegítés.
 
@@ -162,7 +175,7 @@ Minden szakaszban:
 A végeredmény az összefűzött teszt szakaszoké (out-of-sample), a "mindig long"-gal összevetve.
 Kiírja szakaszonként a választott paramétert, a tanuló és a teszt Sharpe-ot (ha a teszt sokkal
 rosszabb, az overfitting jele), és hogy hány szakaszban verte a viszonyítási alapot. Kimenet:
-`data_cache/walkforward_folds.csv`, `walkforward_oos_returns.csv`. A teszt azt is ellenőrzi,
+`data_cache/walkforward_folds_<modell>.csv`, `walkforward_oos_returns_<modell>.csv` (modell = vader / finbert). A teszt azt is ellenőrzi,
 hogy a tanuló futások soha nem látják a teszt szakasz adatát.
 
 Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez.

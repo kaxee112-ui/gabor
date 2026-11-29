@@ -130,7 +130,8 @@ python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
 
 Kiírja a két stratégia mutatóit egymás mellett (nettó és költség előtti hozam, CAGR, **Sharpe,
 Sortino, Max Drawdown, Profit Factor**, kitettség, éves költség, kötésszám, nyerő arány, stopok),
-a legutóbbi jelzést tickerenként, és a `data_cache/backtest_equity_<modell>.csv` / `backtest_trades_<modell>.csv`
+a legutóbbi jelzést tickerenként (több tickernél tickerenkénti bontást is: minden részvény külön
+futtatva, `data_cache/backtest_per_ticker_<modell>.csv`, és hogy hány tickeren jobb a hangulat Sharpe-ja), és a `data_cache/backtest_equity_<modell>.csv` / `backtest_trades_<modell>.csv`
 fájlokba menti a tőkegörbét és a kötéseket. Az értékelési időszak az, amikortól minden tickernek
 van hírlefedettsége (kb. 1 év); az ár előtte `backtest.warmup_days` napig csak bemelegítés.
 

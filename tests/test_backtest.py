@@ -224,6 +224,15 @@ def test_cli_runs_offline(monkeypatch, tmp_path, capsys):
     assert "Sharpe" in out and "Mindig long" in out
     assert (tmp_path / "backtest_trades_fake.csv").exists()
 
+    # két tickerrel tickerenkénti bontás is készül
+    news2 = news.assign(ticker="Y")
+    monkeypatch.setattr(P, "get_news", lambda self, t, *a, **k: news if t == "X" else news2)
+    assert cli.main(["--tickers", "X", "Y", "--news-start", "2025-08-01"], cfg) == 0
+    out = capsys.readouterr().out
+    assert "Tickerenként" in out and "/ 2 tickeren" in out
+    pt = pd.read_csv(tmp_path / "backtest_per_ticker_fake.csv", index_col=0)
+    assert list(pt.index) == ["X", "Y"]
+
 
 def test_win_rate_counts_open_winning_trade():
     # egy stoppal zárt vesztes, utána egy nyitva maradt nyerő kötés

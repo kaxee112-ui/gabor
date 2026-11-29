@@ -1,5 +1,11 @@
-"""Visszatesztelő motor: szignál -> pozíció -> nettó hozam költségekkel."""
+"""Visszatesztelő motor: szignál -> célsúly -> t+1 nyitó végrehajtás költségekkel."""
 from .costs import CostModel
-from .engine import Strategy, BacktestResult, run_backtest
+from .engine import BacktestResult, Strategy, backtest_metrics, run_backtest
+from .factory import (backtest_kwargs_from_config, costs_from_config, limits_from_config,
+                      portfolio_from_config, stop_rule_from_config, strategy_from_config)
+from .strategies import AlwaysLong, SentimentStrategy
 
-__all__ = ["CostModel", "Strategy", "BacktestResult", "run_backtest"]
+__all__ = ["CostModel", "Strategy", "BacktestResult", "run_backtest", "backtest_metrics",
+           "SentimentStrategy", "AlwaysLong",
+           "costs_from_config", "limits_from_config", "stop_rule_from_config",
+           "portfolio_from_config", "strategy_from_config", "backtest_kwargs_from_config"]

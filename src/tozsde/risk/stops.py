@@ -21,6 +21,9 @@ class StopRule:
     stop_loss_pct: float | None = 0.05
     take_profit_pct: float | None = None
     trailing: bool = False
+    # stop / take-profit után ennyi barig nincs visszalépés ugyanabba az
+    # irányba (hacsak a szignál közben nem vált); None = amíg a szignál nem vált
+    reentry_bars: int | None = 5
 
 
 def check_stop_exit(side: int, ref_price: float, bar_open: float, bar_high: float,

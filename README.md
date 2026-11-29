@@ -16,7 +16,7 @@ tozsde/
 │   ├── nlp/                  # VADER / FinBERT hangulat, napi illesztés (merge_asof) ✅ kész
 │   ├── portfolio/            # egyenlő / inverz vol súly, vol-target méretezés ✅ kész
 │   ├── risk/                 # stop-loss, take-profit, limitek, DD-vészfék   ✅ kész
-│   ├── backtest/             # Strategy, run_backtest, CostModel
+│   ├── backtest/             # motor, hangulat-stratégia, költségek, CLI        ✅ kész
 │   ├── metrics/              # Sharpe, Sortino, Max Drawdown, Profit Factor  ✅ kész
 │   └── validation/           # walk-forward felosztás                         ✅ kész
 ├── tests/                    # pytest
@@ -107,10 +107,46 @@ downgrade, miss, beat...; `nlp.vader.finance_lexicon`). A **FinBERT** pénzügyi
 pontszáma P(pozitív) - P(negatív). Minden hír pontszáma cache-be kerül (`data_cache/sentiment_*.pkl`),
 így egy hírt csak egyszer kell pontozni.
 
+## Backtest
+
+```bash
+python -m tozsde.backtest                  # hír-hangulat stratégia vs. "mindig long"
+python -m tozsde.backtest --tickers AAPL   # csak egy ticker
+python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
+```
+
+Kiírja a két stratégia mutatóit egymás mellett (nettó és költség előtti hozam, CAGR, **Sharpe,
+Sortino, Max Drawdown, Profit Factor**, kitettség, éves költség, kötésszám, nyerő arány, stopok),
+a legutóbbi jelzést tickerenként, és a `data_cache/backtest_equity.csv` / `backtest_trades.csv`
+fájlokba menti a tőkegörbét és a kötéseket. Az értékelési időszak az, amikortól minden tickernek
+van hírlefedettsége (kb. 1 év); az ár előtte `backtest.warmup_days` napig csak bemelegítés.
+
+**Stratégia** (`strategy` a configban, szándékosan kevés paraméter): a `sentiment_ewm` 60 napos
+z-pontszáma > 0,5 → long, < 0 → kilép. Megbízhatatlan hírnapon (kevesebb mint 20 hír, a szokásos
+hírszám fele alatt, vagy `sentiment_reliable` hamis) nem cselekszik, az előző állapotot tartja;
+így a 2026. aug. 11–31-i Finnhub-hiány nem ad hamis jelet.
+
+**Motor** (`backtest/engine.py`), naponként:
+
+1. a tegnapi jel alapján számolt célsúly teljesítése **a mai nyitón** (soha nem ugyanazon a baron),
+   jutalék + fél spread + slippage költséggel mindkét oldalon;
+2. stop-loss / take-profit napközben, konzervatívan (gapnél a nyitón; ha mindkettő teljesülhetett,
+   a stop); stop után `risk.stop_reentry_bars` napig nincs visszalépés;
+3. értékelés záróáron;
+4. drawdown-vészfék: `risk.max_drawdown_stop` visszaesésnél minden zár, `cooldown_bars` nap szünet;
+5. célsúly a holnapi nyitóra: irány × súly (egyenlő / inverz vol) × vol-target, max.
+   `max_position_weight` eszközönként és `max_gross_exposure` összesen. A méret igazítása csak
+   `portfolio.rebalance` napokon (alapból hetente), irányváltás mindig azonnal.
+
+A teszt azt is ellenőrzi, hogy a jövőbeli árak és hangulat megváltoztatása a korábbi napok
+eredményét nem módosítja. A "mindig long" ugyanazokkal a szabályokkal fut, így a különbség
+a hangulatjel hozzáadott értéke. Egyetlen időszak nem bizonyíték: a walk-forward értékelés a
+következő lépés.
+
 ## Ütemterv
 
 1. ✅ Alap fájlstruktúra
 2. ✅ Adatgyűjtő modul (yfinance árfolyam, Finnhub / Alpha Vantage hírek, cache)
 3. ✅ NLP modul (VADER, FinBERT) + look-ahead tesztek
-4. Backtest motor (portfólió + kockázatkezelés beillesztve)
+4. ✅ Backtest motor (portfólió + kockázatkezelés beillesztve)
 5. Walk-forward értékelés és riport

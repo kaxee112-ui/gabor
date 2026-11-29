@@ -47,3 +47,14 @@ def get_secret(name: str, env_file: str | Path | None = None) -> str | None:
         _env_loaded = True
     value = os.environ.get(name)
     return value or None
+
+
+def own_tickers(cfg: dict[str, Any]) -> list[str]:
+    """Gábor saját részvényei (data.own_tickers, "saját" címke), a configbeli
+    sorrendben. Üres lista, ha nincs megadva."""
+    return [str(t).upper() for t in cfg.get("data", {}).get("own_tickers") or []]
+
+
+def is_own(cfg: dict[str, Any], ticker: str) -> bool:
+    """Igaz, ha a ticker Gábor saját részvénye."""
+    return ticker.upper() in own_tickers(cfg)

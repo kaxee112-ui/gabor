@@ -25,11 +25,19 @@ def load_sentiment_data(cfg: dict[str, Any], tickers: list[str], model: Sentimen
     news_start = news_start or default_news_start(cfg)
     warmup = int(cfg.get("backtest", {}).get("warmup_days", 200))
     price_start = (pd.Timestamp(news_start) - pd.Timedelta(days=warmup)).strftime("%Y-%m-%d")
+    min_hist = cfg.get("backtest", {}).get("min_history_days", 10)
 
     data: dict[str, pd.DataFrame] = {}
     for t in tickers:
         try:
             prices = prices_p.get_prices(t, price_start, d.get("end"), d.get("interval", "1d"))
+            if min_hist is not None and len(prices):
+                first = prices.index.min()
+                limit = pd.Timestamp(price_start, tz=first.tz) + pd.Timedelta(days=int(min_hist))
+                if first > limit:
+                    print(f"{prefix} {t}: rövid tőzsdei múlt (árfolyam csak {first.date()} óta, "
+                          f"kellene {price_start} óta), a közös backtestből kimarad.")
+                    continue
             news = news_p.get_news(t, news_start, d.get("end"))
             data[t] = build_sentiment_features(prices, news, model, cfg)
         except Exception as e:  # noqa: BLE001

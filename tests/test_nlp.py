@@ -345,3 +345,26 @@ def test_pipeline_has_quality_columns():
     news = FinnhubNewsProvider(api_key="T").parse(items, "AAPL")
     feat = build_sentiment_features(_bars(), news, FakeModel(), load_config())
     assert {"news_low", "news_capped", "sentiment_reliable", "news_baseline"} <= set(feat.columns)
+
+
+def test_vader_lexicon_read_directly_from_zip(monkeypatch, tmp_path):
+    # NLTK 3.10.4 Windowson a meglévő zip-et sem tölti be: ilyenkor magunk olvassuk
+    pytest.importorskip("nltk")
+    import zipfile
+
+    import nltk
+    import nltk.sentiment
+    from tozsde.nlp import vader
+
+    (tmp_path / "sentiment").mkdir()
+    with zipfile.ZipFile(tmp_path / "sentiment" / "vader_lexicon.zip", "w") as z:
+        z.writestr(vader.LEXICON_MEMBER, "good\t1.9\t0.9\t[]\nbad\t-2.5\t0.6\t[]")
+
+    def broken(*a, **k):
+        raise LookupError("Resource entry not found in installed package")
+
+    monkeypatch.setattr(nltk.sentiment, "SentimentIntensityAnalyzer", broken)
+    monkeypatch.setattr(nltk.data, "path", [str(tmp_path)])
+    m = vader.VaderModel(finance_lexicon=False)
+    s = m.score(["good", "bad", ""])
+    assert s[0] > 0 > s[1] and s[2] == 0.0

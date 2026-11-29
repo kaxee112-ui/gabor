@@ -13,7 +13,7 @@ tozsde/
 ├── src/tozsde/
 │   ├── config.py             # konfiguráció és titkok betöltése
 │   ├── data/                 # yfinance árfolyam, Finnhub / AV hírek, cache   ✅ kész
-│   ├── nlp/                  # SentimentModel + align_news_to_bars (merge_asof)
+│   ├── nlp/                  # VADER / FinBERT hangulat, napi illesztés (merge_asof) ✅ kész
 │   ├── portfolio/            # egyenlő / inverz vol súly, vol-target méretezés ✅ kész
 │   ├── risk/                 # stop-loss, take-profit, limitek, DD-vészfék   ✅ kész
 │   ├── backtest/             # Strategy, run_backtest, CostModel
@@ -72,10 +72,45 @@ news = news_provider_from_config(cfg).get_news("AAPL", "2024-01-01")
 * A parancssori letöltőben egy ticker hibája nem állítja le a többit; kvóta- vagy
   jogosultsági hibánál az adott forrásból nem kér tovább (úgyis ugyanaz jönne).
 
+## Hír-hangulat (NLP)
+
+```bash
+python -m tozsde.nlp                    # VADER (gyors), a config tickereire
+pip install -e ".[finbert]"             # egyszer, ha FinBERT-et is szeretnél (~1-2 GB)
+python -m tozsde.nlp --model finbert    # pontosabb, CPU-n lassabb; első futáskor letölti a modellt
+```
+
+Tickerenként a `data_cache/sentiment_daily_<TICKER>_<modell>.csv` fájlba írja a napi táblát,
+és kiírja az utolsó napokat. Oszlopok:
+
+* `news_count`: hány hír vált ismertté az előző döntés óta (0 = nem volt hír);
+* `sentiment_mean`: ezek átlagos hangulata, -1 (negatív) ... +1 (pozitív); hír nélkül üres;
+* `sentiment_ewm`: simított hangulat (felezési idő `nlp.ewm_halflife` nap), hír nélkül 0 felé halványul.
+* `sentiment_reliable`: használható-e aznap a hangulat. Hamis, ha nem volt hír, ha a hírszám
+  gyanúsan kevés (`news_low`: az előző 20 nap mediánjának negyede alatt), vagy ha egy naptári
+  napon 200+ hír jött, amit a forrás levághatott (`news_capped`). Beállítás: `nlp.quality`.
+  A parancssor havi hírlefedettséget is kiír, így egy kimaradt hónap azonnal látszik.
+
+Look-ahead védelem (`nlp/align.py`):
+
+* A t napi döntés **15:30**-kor születik (`nlp.decision_time`). Ekkor csak a legalább 1 perccel
+  korábban publikált hír ismert (`nlp.min_news_lag`).
+* A 15:30 utáni, zárás utáni, éjszakai, hétvégi és ünnepnapi hír a **következő kereskedési nap**
+  döntéséhez számít. A motor ezt a szignált t+1 nyitón hajtja végre.
+* Az illesztés `pd.merge_asof(direction="backward")`, soha nem dátumra kerekített `merge`.
+  A teszt azt is ellenőrzi, hogy egy később érkező hír a korábbi napok értékét nem változtatja meg.
+* A hírlefedettség kezdete előtti napokon (a Finnhub kb. 1 évet ad) az oszlopok üresek: az nem
+  „semleges hangulat”, hanem hiányzó adat.
+
+Modellek: a **VADER** általános szótár, ezért kapott egy rövid pénzügyi kiegészítést (upgrade,
+downgrade, miss, beat...; `nlp.vader.finance_lexicon`). A **FinBERT** pénzügyi hírekre tanított,
+pontszáma P(pozitív) - P(negatív). Minden hír pontszáma cache-be kerül (`data_cache/sentiment_*.pkl`),
+így egy hírt csak egyszer kell pontozni.
+
 ## Ütemterv
 
 1. ✅ Alap fájlstruktúra
-2. ✅ Adatgyűjtő modul (yfinance árfolyam, Alpha Vantage hírek, cache)
-3. NLP modul (VADER, majd FinBERT) + look-ahead tesztek
+2. ✅ Adatgyűjtő modul (yfinance árfolyam, Finnhub / Alpha Vantage hírek, cache)
+3. ✅ NLP modul (VADER, FinBERT) + look-ahead tesztek
 4. Backtest motor (portfólió + kockázatkezelés beillesztve)
 5. Walk-forward értékelés és riport

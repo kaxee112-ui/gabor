@@ -116,3 +116,28 @@ validation:
   param_grid:
     entry_z: [0.5, 0.25, 1.0]
     lookback: [60, 20]
+
+# Napi döntéstámogató jelentés: python -m tozsde.report (vagy napi_jelentes.cmd).
+# NEM vételi / eladási jelzés: a hangulat önmagában a backtestben nem adott előnyt.
+report:
+  out_dir: "jelentesek"
+  news_days: 150         # naptári nap hír (a 60 napos hangulat-összevetéshez elég)
+  price_days: 420        # naptári nap ár (200 napos átlag + egy év volatilitás)
+  sentiment_z_high: 1.0  # e fölött "szokatlanul pozitív" a hangulat
+  sentiment_z_low: -1.0  # e alatt "szokatlanul negatív"
+  change_days: 5         # a hangulat változása ennyi kereskedési nappal korábbihoz
+  min_fresh_news: 5      # ennél kevesebb éjszakai hírből nem minősít
+  headlines: 2           # ennyi legpozitívabb és legnegatívabb friss címet mutat
+  sma_short: 50
+  sma_long: 200
+  vol_window: 21
+  atr_window: 14
+  atr_mult: 2.0          # volatilitáshoz igazított stop: záróár - 2 x ATR
+  high_vol_ratio: 1.5    # a szokásos volatilitás ennyiszerese felett "magas"
+  low_vol_ratio: 0.75
+  drawdown_warn: 0.20    # ennyivel az egyéves csúcs alatt: figyelmeztetés
+  local_timezone: "Europe/Budapest"
+  # A jelentés tetején mindig megjelenő, őszinte összefoglaló (frissítsd, ha új backtest fut).
+  backtest_note:
+    - "A backtest (10 részvény, kb. 1 év hír, költségekkel) szerint a hírhangulat önmagában nem adott kereskedési előnyt: VADER -3,0%, FinBERT +1,9%, a mindig tartott portfólió +4,4%. Walk-forward: VADER -2,9%, FinBERT -1,3%, mindig long +1,8%."
+    - "A jelentés arra való, hogy lásd, hol történt valami szokatlan (hírek, árfolyam, kockázat), és hová érdemes közelebbről ránézni. A döntés a tiéd."

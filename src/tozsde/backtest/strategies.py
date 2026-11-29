@@ -4,6 +4,9 @@ SentimentStrategy: a napi hír-hangulat (sentiment_ewm) a saját közelmúltjáh
 képest szokatlanul pozitív -> long. Abszolút küszöb helyett z-pontszám, mert a
 modellek (VADER, FinBERT) és a tickerek "alapszintje" eltér.
 
+SentimentBrake: mindig long, a hangulat csak vészfék (erősen negatív hírnél
+csökkent vagy zár).
+
 AlwaysLong: viszonyítási alap ugyanazokkal a súly-, költség- és kockázati
 szabályokkal. Ha a hangulat-stratégia ezt költségek után nem veri, a
 hangulatjelnek nincs hozzáadott értéke.
@@ -98,3 +101,56 @@ class SentimentStrategy(Strategy):
             # megbízhatatlan napon: az előző állapot marad
             out[i] = state
         return pd.Series(out, index=data.index)
+
+
+@dataclass
+class SentimentBrake(SentimentStrategy):
+    """Mindig long, a hír-hangulat csak VÉSZFÉK: vételt nem ad, csak fékez.
+
+    Ha a hangulat z-pontszáma `-brake_z` alá esik (szokatlanul negatív hírek a
+    ticker saját közelmúltjához képest), a pozíció a teljes méret `scale`-szerese
+    lesz (0 = lezár, 0.5 = felére csökkent). A fék akkor enged fel, ha a z újra
+    `release_z` fölé megy (hiszterézis: kevesebb ki-be kereskedés, kevesebb költség).
+
+    A z-pontszám és a megbízhatóság ugyanaz, mint a SentimentStrategy-nél:
+    megbízhatatlan napon (kevés hír, pl. 2026. aug. 11-31) a fék állapota nem
+    változik. Hírlefedettség előtt nincs fék (sima mindig long).
+    A t napi jel a t+1 nyitón teljesül (a motor tolja el, itt nincs eltolás).
+    """
+    brake_z: float = 1.5
+    release_z: float = 0.0
+    scale: float = 0.0
+    label: str = ""
+
+    def __post_init__(self):
+        if not 0.0 <= self.scale < 1.0:
+            raise ValueError(f"A vészfék scale 0 és 1 közötti legyen (most {self.scale}).")
+        if self.release_z < -self.brake_z:
+            raise ValueError("A release_z nem lehet a fékküszöb (-brake_z) alatt.")
+
+    @property
+    def name(self) -> str:
+        return f"Vészfék ({self.label})" if self.label else "Vészfék"
+
+    def brake_active(self, data: pd.DataFrame) -> pd.Series:
+        """True azokon a napokon, amikor a fék be van húzva (a t sor -> t+1 nyitó)."""
+        if self.column not in data.columns:
+            raise KeyError(f"Hiányzik a '{self.column}' oszlop; előbb build_sentiment_features() kell.")
+        z = self.zscore(data).to_numpy()
+        ok = self.reliable(data).to_numpy()
+        covered = data[self.column].notna().to_numpy()
+        out = np.zeros(len(data), dtype=bool)
+        on = False
+        for i in range(len(data)):
+            if not covered[i]:
+                on = False
+            elif ok[i] and not np.isnan(z[i]):
+                if not on and z[i] < -self.brake_z:
+                    on = True
+                elif on and z[i] > self.release_z:
+                    on = False
+            out[i] = on
+        return pd.Series(out, index=data.index)
+
+    def generate_signals(self, data: pd.DataFrame) -> pd.Series:
+        return self.brake_active(data).map({True: self.scale, False: 1.0}).astype(float)

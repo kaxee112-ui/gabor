@@ -58,19 +58,37 @@ backtest:
   commission_bps: 5      # jutalék, bázispont / oldal
   spread_bps: 5          # teljes bid-ask spread, bázispont (fele terheli az oldalt)
   slippage_bps: 5        # becsült csúszás, bázispont / oldal
-  # A jelzés t napon születik, a végrehajtás t+1 nyitón történik.
+  # A jelzés t napon születik, a végrehajtás t+1 nyitón történik (más mód nincs).
   execution: "next_open"
+  adjust_dividends: true # OHLC korrekció adj_close/close aránnyal (osztalékkal együtt)
+  warmup_days: 200       # naptári nap ár a hírlefedettség előtt (vol-becslés bemelegítése)
+
+# A hír-hangulat stratégia. Kevés paraméter, szándékosan (overfitting ellen).
+strategy:
+  name: "sentiment"
+  lookback: 60           # z-pontszám gördülő ablaka (kereskedési nap)
+  min_periods: 20
+  entry_z: 0.5           # belépés, ha a hangulat ennyi szórással a szokásos fölött van
+  exit_z: 0.0            # kilépés, ha a szokásos alá esik
+  long_only: true
+  # Kevés hírből számolt hangulat nem megbízható: ilyenkor a stratégia nem
+  # cselekszik, az előző állapotot tartja. (2026. aug. 11-31 Finnhub-hiány:
+  # napi 5-30 hír a szokásos 40-100 helyett.)
+  min_news_count: 20     # ennél kevesebb hír a döntési ablakban = nem cselekszik
+  min_news_ratio: 0.5    # a szokásos hírszám (news_baseline) ennyiszerese alatt sem
 
 portfolio:
   weighting: "inverse_vol"   # "equal" | "inverse_vol"
   vol_lookback: 63
-  target_vol: 0.15           # évesített célvolatilitás (null = kikapcsolva)
-  rebalance: "weekly"        # ritkább újrasúlyozás = kevesebb költség
+  target_vol: 0.15           # eszközönkénti évesített célvolatilitás (null = kikapcsolva)
+  target_vol_lookback: 21
+  rebalance: "weekly"        # "daily" | "weekly" | "monthly": méretigazítás (irányváltás mindig azonnal)
 
 risk:
   stop_loss_pct: 0.05        # null = nincs stop
   take_profit_pct: null
   trailing_stop: false
+  stop_reentry_bars: 5       # stop után ennyi napig nincs visszalépés (null = amíg a jel nem vált)
   max_position_weight: 0.25
   max_gross_exposure: 1.0    # 1.0 = nincs tőkeáttétel
   max_drawdown_stop: 0.20    # portfólió-szintű vészfék

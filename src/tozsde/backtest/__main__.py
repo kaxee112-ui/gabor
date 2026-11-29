@@ -4,6 +4,9 @@
     python -m tozsde.backtest --tickers AAPL   # csak egy ticker
     python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
 
+Több tickernél tickerenkénti bontást is ad (minden ticker külön, ugyanazokkal a
+szabályokkal): így látszik, hány részvényen verte a jel a "mindig long"-ot.
+
 A letöltött / cache-elt árfolyamot és híreket használja (ami nincs meg, azt
 letölti). Az eredményt a data_cache/backtest_*.csv fájlokba is kiírja.
 Döntéstámogató eszköz: a múltbeli eredmény nem garancia a jövőre.
@@ -64,6 +67,26 @@ def comparison_table(results: dict[str, dict]) -> pd.DataFrame:
                         index=[label for _, label, _ in ROWS])
 
 
+PER_TICKER_COLS = [("total_return", "pct"), ("sharpe", "num"), ("max_drawdown", "pct"),
+                   ("n_trades", "int")]
+
+
+def per_ticker_results(data: dict, strategies, trade_start, kw: dict) -> pd.DataFrame:
+    """Minden tickert külön futtat (azonos költség- és kockázati szabályokkal).
+
+    Nyers számokat ad vissza (CSV-be is így megy); a kiíráshoz `_fmt` formáz.
+    """
+    rows = []
+    for t, df in data.items():
+        row = {"ticker": t, "news_per_day": float(df["news_count"].mean())}
+        for s in strategies:
+            m = run_backtest({t: df}, s, trade_start=trade_start, **kw).metrics
+            for k, _ in PER_TICKER_COLS:
+                row[f"{s.name}|{k}"] = m.get(k)
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("ticker")
+
+
 def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
     cfg = cfg or load_config()
     d = cfg["data"]
@@ -104,6 +127,25 @@ def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
     main_res.trades.to_csv(out_dir / f"backtest_trades_{tag}.csv", index=False)
     print(f"\nTőkegörbe: {out_dir / f'backtest_equity_{tag}.csv'}")
     print(f"Kötések:   {out_dir / f'backtest_trades_{tag}.csv'}")
+
+    if len(data) > 1:
+        strats = (strategy, AlwaysLong())
+        pt = per_ticker_results(data, strats, trade_start, kw)
+        pt.to_csv(out_dir / f"backtest_per_ticker_{tag}.csv")
+        show = pd.DataFrame(index=pt.index)
+        show["hír/nap"] = [f"{x:.0f}" for x in pt["news_per_day"]]
+        for s in strats:
+            for k, kind in PER_TICKER_COLS:
+                show[f"{s.name} {k}"] = [_fmt(x, kind) for x in pt[f"{s.name}|{k}"]]
+        beat = int((pt[f"{strategy.name}|sharpe"] > pt[f"{AlwaysLong().name}|sharpe"]).sum())
+        print("\nTickerenként külön futtatva (azonos szabályok; egy ticker legfeljebb "
+              f"{kw['limits'].max_position_weight:.0%}-os súllyal, ezért a hozamok kisebbek):"
+              if hasattr(kw.get("limits"), "max_position_weight") else
+              "\nTickerenként külön futtatva (azonos szabályok):")
+        print(show.to_string())
+        print(f"A hangulat-stratégia Sharpe-ja {beat} / {len(pt)} tickeren jobb a "
+              "'mindig long'-énál.")
+        print(f"Tickerenkénti bontás: {out_dir / f'backtest_per_ticker_{tag}.csv'}")
 
     print("\nA legutóbbi jelzés (a következő nyitóra; döntéstámogatás, nem utasítás):")
     for t, df in data.items():

@@ -6,3 +6,4 @@ data_cache/*
 !data_cache/.gitkeep
 .ipynb_checkpoints/
 *.egg-info/
+eredmenyek/

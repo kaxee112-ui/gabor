@@ -1,6 +1,9 @@
 # Központi beállítások. Minden modul innen olvas, kódban nincs "mágikus szám".
 data:
-  tickers: ["AAPL", "MSFT"]
+  # 10 nagy, likvid, sok hírrel rendelkező amerikai részvény, különböző szektorokból:
+  # tech (AAPL, MSFT, NVDA), kommunikáció (GOOGL), fogyasztói (AMZN, WMT),
+  # pénzügy (JPM), energia (XOM), egészségügy (JNJ), ipar (BA).
+  tickers: ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "WMT", "JPM", "XOM", "JNJ", "BA"]
   start: "2018-01-01"
   end: null              # null = mai nap
   interval: "1d"

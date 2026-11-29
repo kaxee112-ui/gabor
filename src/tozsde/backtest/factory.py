@@ -47,8 +47,9 @@ def portfolio_from_config(cfg: dict[str, Any]) -> PortfolioRules:
                           rebalance=p.get("rebalance", "weekly"))
 
 
-def strategy_from_config(cfg: dict[str, Any]) -> SentimentStrategy:
-    s = dict(cfg.get("strategy", {}))
+def strategy_from_config(cfg: dict[str, Any], **overrides: Any) -> SentimentStrategy:
+    """A config `strategy` része; az `overrides` felülírja (walk-forward paraméterrács)."""
+    s = {**cfg.get("strategy", {}), **overrides}
     name = s.pop("name", "sentiment")
     if name != "sentiment":
         raise ValueError(f"Ismeretlen stratégia: {name!r} (jelenleg: 'sentiment').")

@@ -205,8 +205,9 @@ def test_cli_runs_offline(monkeypatch, tmp_path, capsys):
         def get_news(self, *a, **k):
             return news
 
-    monkeypatch.setattr(cli, "price_provider_from_config", lambda cfg: P())
-    monkeypatch.setattr(cli, "news_provider_from_config", lambda cfg: P())
+    import tozsde.backtest.pipeline as pl
+    monkeypatch.setattr(pl, "price_provider_from_config", lambda cfg: P())
+    monkeypatch.setattr(pl, "news_provider_from_config", lambda cfg: P())
 
     class FakeModel(SentimentModel):  # VADER-szótár letöltése nélkül
         name = "fake"

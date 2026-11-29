@@ -99,8 +99,17 @@ metrics:
   periods_per_year: 252
 
 validation:
-  method: "walk_forward" # "walk_forward" | "timeseries_split"
-  n_splits: 5
-  train_size: 504        # ~2 év kereskedési nap
-  test_size: 126         # ~fél év
+  # Kb. 1 év hírből (~250 kereskedési nap) ennyi fér ki: 3 teszt szakasz.
+  # Több év hír esetén érdemes nagyobb ablak (pl. train 504, test 126).
+  method: "walk_forward" # "walk_forward" | "timeseries_split" (sklearn)
+  train_size: 120        # tanuló szakasz, kereskedési nap
+  test_size: 40          # teszt szakasz, kereskedési nap (~2 hónap)
   gap: 1                 # train és test között kihagyott napok (szivárgás ellen)
+  expanding: true        # true: a tanuló szakasz bővül (minden eddigi adat), false: gördülő
+  n_splits: 3            # csak timeseries_split-hez
+  score: "sharpe"        # mi alapján választ paramétert a tanuló szakaszon (költségek után)
+  # Szándékosan kicsi rács (overfitting ellen). Az első érték a config alapértéke:
+  # holtversenynél az nyer.
+  param_grid:
+    entry_z: [0.5, 0.25, 1.0]
+    lookback: [60, 20]

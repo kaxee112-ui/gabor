@@ -134,6 +134,14 @@ a legutóbbi jelzést tickerenként (több tickernél tickerenkénti bontást is
 futtatva, `data_cache/backtest_per_ticker_<modell>.csv`, és hogy hány tickeren jobb a hangulat Sharpe-ja), és a `data_cache/backtest_equity_<modell>.csv` / `backtest_trades_<modell>.csv`
 fájlokba menti a tőkegörbét és a kötéseket. Az értékelési időszak az, amikortól minden tickernek
 van hírlefedettsége (kb. 1 év); az ár előtte `backtest.warmup_days` napig csak bemelegítés.
+A rövid tőzsdei múltú papírok (pl. a 2026 júniusában bevezetett SPCX) ebből kimaradnak
+(`backtest.min_history_days`), különben a közös időszak az ő pár hónapjukra zsugorodna.
+
+**Tickerek**: a config `data.tickers` listája az 50 legnagyobb amerikai cég (2026. november) +
+RBLX. A `data.own_tickers` Gábor saját részvényei („saját” címke): TSLA, SPCX, RBLX, NVDA.
+Teljes futás: `run_multi.cmd` (letöltés + VADER), FinBERT-tel: `run_multi.cmd finbert`.
+Az első hírletöltés 51 tickerre a Finnhub ingyenes kerete (60 lekérés/perc) miatt több óra,
+utána a cache-ből megy.
 
 **Stratégia** (`strategy` a configban, szándékosan kevés paraméter): a `sentiment_ewm` 60 napos
 z-pontszáma > 0,5 → long, < 0 → kilép. Megbízhatatlan hírnapon (kevesebb mint 20 hír, a szokásos

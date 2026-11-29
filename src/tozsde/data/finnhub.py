@@ -36,6 +36,12 @@ EXTRA_COLUMNS = ["fh_id", "fh_category", "fh_related"]
 FREE_HISTORY = pd.Timedelta(days=365)
 
 
+
+def finnhub_symbol(ticker: str) -> str:
+    """Yahoo-jelölés -> Finnhub-jelölés: a részvényosztályt a Yahoo kötőjellel
+    (BRK-B), a Finnhub ponttal (BRK.B) írja."""
+    return ticker.upper().replace("-", ".")
+
 class FinnhubError(DataSourceError):
     """A Finnhub hibát adott vissza."""
 
@@ -117,7 +123,7 @@ class FinnhubNewsProvider(NewsProvider):
             if not first:
                 time.sleep(self.request_pause)
             first = False
-            got = self._request({"symbol": ticker.upper(),
+            got = self._request({"symbol": finnhub_symbol(ticker),
                                  "from": w0.strftime("%Y-%m-%d"),
                                  "to": w1.strftime("%Y-%m-%d"),
                                  "token": api_key})

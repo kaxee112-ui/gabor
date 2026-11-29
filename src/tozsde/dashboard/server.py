@@ -1,0 +1,196 @@
+"""Helyi webszerver a böngészős felülethez (csak a saját gépen: 127.0.0.1).
+
+Csak a Python standard könyvtárát használja, nincs külön telepítés.
+Végpontok:
+    /                      a felület (static/index.html)
+    /api/overview          esők / emelkedők, becslés a valósággal, találati arány
+    /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1D 1W 1M 6M 1Y)
+"""
+from __future__ import annotations
+
+import json
+import math
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+import pandas as pd
+
+from ..config import PROJECT_ROOT, load_config, own_tickers
+from . import live
+from .estimates import EstimateStore, compare, hit_rate, make_estimates, session_open, target_session
+
+STATIC = Path(__file__).parent / "static"
+NY = live.NY
+
+
+def _clean(x: Any) -> Any:
+    """JSON-barát: NaN -> None."""
+    if isinstance(x, float) and (math.isnan(x) or math.isinf(x)):
+        return None
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    return x
+
+
+class Dashboard:
+    def __init__(self, cfg: dict[str, Any] | None = None):
+        self.cfg = cfg or load_config()
+        d = self.cfg["data"]
+        self.own = own_tickers(self.cfg)
+        self.tickers = list(dict.fromkeys(self.own + [str(t).upper() for t in d["tickers"]]))
+        cache = Path(d.get("cache_dir", "data_cache"))
+        cache = cache if cache.is_absolute() else PROJECT_ROOT / cache
+        self.store = EstimateStore(cache / "becslesek")
+        self.dash = self.cfg.get("dashboard") or {}
+        self.local_tz = (self.cfg.get("report") or {}).get("local_timezone", "Europe/Budapest")
+        self.status = {"state": "nincs", "message": ""}
+        self._lock = threading.Lock()
+
+    # ---------- becslés ----------
+    def ensure_estimate(self, now: pd.Timestamp | None = None) -> None:
+        """Ha a következő kereskedési napra még nincs mentett becslés, háttérben elkészíti."""
+        now = now or pd.Timestamp.now(tz=NY)
+        day = f"{target_session(now):%Y-%m-%d}"
+        if self.store.load(day) is not None:
+            return
+        with self._lock:
+            if self.status["state"] == "készül":
+                return
+            self.status = {"state": "készül", "message": f"becslés készül ({day}), pár perc"}
+        threading.Thread(target=self._build, args=(now,), daemon=True).start()
+
+    def _build(self, now: pd.Timestamp) -> None:
+        try:
+            from ..report.__main__ import collect_reports
+            reports, *_ = collect_reports(self.cfg, self.tickers, now)
+            pre = {}
+            try:
+                pre = live.premarket(live.fetch_intraday(self.tickers, prepost=True), now)
+            except Exception:  # noqa: BLE001 - nyitás előtti adat nélkül is megy
+                pass
+            rows = [{"ticker": r.ticker, "own": r.own, "vol": r.price.get("vol"),
+                     "fresh_z": r.sentiment.get("fresh_z"), "z": r.sentiment.get("z"),
+                     "fresh_count": r.sentiment.get("fresh_count"), "pre": pre.get(r.ticker)}
+                    for r in reports if not r.error]
+            est = make_estimates(rows, pd.Timestamp.now(tz=NY), self.dash.get("estimate"))
+            self.store.save_first(_clean(est))
+            self.status = {"state": "kész", "message": ""}
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            self.status = {"state": "hiba", "message": f"a becslés nem sikerült: {e}"}
+
+    def shown_estimate_day(self, now: pd.Timestamp) -> str:
+        """Napközben és zárás után a mai becslés látszik (a valósággal),
+        egyébként a következő kereskedési napé."""
+        n = now.tz_convert(NY)
+        today = n.normalize().tz_localize(None)
+        if n.weekday() < 5 and n >= session_open(today) and self.store.load(f"{today:%Y-%m-%d}"):
+            return f"{today:%Y-%m-%d}"
+        return f"{target_session(now):%Y-%m-%d}"
+
+    # ---------- API ----------
+    def overview(self, now: pd.Timestamp | None = None) -> dict[str, Any]:
+        now = now or pd.Timestamp.now(tz=NY)
+        self.ensure_estimate(now)
+        out: dict[str, Any] = {"market": live.market_state(now),
+                               "now_local": f"{now.tz_convert(self.local_tz):%Y-%m-%d %H:%M}",
+                               "own": self.own, "status": self.status,
+                               "stop_pct": float((self.cfg.get("risk") or {}).get("stop_loss_pct") or 0.05)}
+        try:
+            mv = live.movers(live.fetch_intraday(self.tickers),
+                             int(self.dash.get("snapshot_minutes", 5)), int(self.dash.get("movers", 6)), now)
+        except Exception as e:  # noqa: BLE001
+            mv = {"error": str(e), "fallers": [], "risers": [], "current": {}}
+        if mv.get("session_date") and mv.get("snapshot"):
+            ts = pd.Timestamp(f"{mv['session_date']} {mv['snapshot']}", tz=NY)
+            mv["snapshot_local"] = f"{ts.tz_convert(self.local_tz):%H:%M}"
+        out["movers"] = mv
+        day = self.shown_estimate_day(now)
+        est = self.store.load(day)
+        if est:
+            actual = {}
+            if mv.get("session_date") == day:
+                actual = {t: v["chg"] for t, v in mv.get("current", {}).items()}
+            out["estimate"] = {"target_date": day, "created_at": est.get("created_at"),
+                               "before_open": est.get("before_open"),
+                               "summary": est.get("summary"),
+                               "losers": compare({"losers": est.get("losers", [])}, actual),
+                               "winners": compare({"winners": est.get("winners", [])}, actual)}
+        else:
+            out["estimate"] = {"target_date": day, "losers": [], "winners": []}
+        try:
+            daily = live.fetch_daily(self.tickers)
+            out["hit"] = {"week": hit_rate(self.store, daily, now, 7),
+                          "month": hit_rate(self.store, daily, now, 30)}
+        except Exception as e:  # noqa: BLE001
+            out["hit"] = {"error": str(e)}
+        return _clean(out)
+
+    def chart(self, ticker: str, tf: str) -> dict[str, Any]:
+        ticker = ticker.upper()
+        if ticker != "SPX" and ticker not in self.tickers:
+            raise ValueError("ismeretlen részvény")
+        if tf not in live.TIMEFRAMES:
+            raise ValueError("ismeretlen időtáv")
+        return _clean(live.fetch_chart(ticker, tf))
+
+
+def make_handler(app: Dashboard):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):  # csendes konzol
+            pass
+
+        def _send(self, code: int, body: bytes, ctype: str):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, obj: Any, code: int = 200):
+            self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8")
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                if u.path in ("/", "/index.html"):
+                    self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+                elif u.path == "/api/overview":
+                    self._json(app.overview())
+                elif u.path == "/api/chart":
+                    self._json(app.chart(q.get("t", "SPX"), q.get("tf", "1D")))
+                else:
+                    self._json({"error": "nincs ilyen oldal"}, 404)
+            except ValueError as e:
+                self._json({"error": str(e)}, 400)
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                self._json({"error": f"adat most nem érhető el: {e}"}, 500)
+
+    return Handler
+
+
+def serve(port: int = 8765, open_browser: bool = False, cfg: dict | None = None) -> None:
+    app = Dashboard(cfg)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    url = f"http://127.0.0.1:{port}/"
+    print(f"[felület] Fut: {url}  (ezt az ablakot hagyd nyitva; leállítás: Ctrl+C)")
+    app.ensure_estimate()
+    if open_browser:
+        import webbrowser
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("[felület] Leállítva.")
+    finally:
+        srv.server_close()

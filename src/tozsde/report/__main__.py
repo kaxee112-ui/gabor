@@ -34,6 +34,48 @@ def _abs(p: str | Path) -> Path:
     return p if p.is_absolute() else PROJECT_ROOT / p
 
 
+def collect_reports(cfg: dict, tickers: list[str], now: pd.Timestamp,
+                    model_name: str | None = None):
+    """Tickerenként lefuttatja a jelentés számításait (árfolyam, hírek, hangulat).
+
+    Visszaad: (reports, model, strategy, news_name). A napi jelentés és a
+    böngészős felület becslése is ezt használja.
+    """
+    d = cfg["data"]
+    rs = report_settings(cfg)
+    own = own_tickers(cfg)
+    tz = d["timezone"]
+    cache_dir = _abs(d.get("cache_dir", "data_cache"))
+    model = sentiment_model_from_config(cfg, model_name)
+    strategy = strategy_from_config(cfg)
+    prices_p = price_provider_from_config(cfg)
+    news_name = d.get("news", {}).get("provider", "finnhub")
+    store = NewsStore(news_provider_from_config(cfg), cache_dir, name=news_name, timezone=tz,
+                      seed_dir=cache_dir if news_name == "finnhub" else None)
+    news_start = (now - pd.Timedelta(days=int(rs["news_days"]))).strftime("%Y-%m-%d")
+    price_start = (now - pd.Timedelta(days=int(rs["price_days"]))).strftime("%Y-%m-%d")
+    past = load_past_results(cache_dir / f"backtest_per_ticker_{model_tag(model.name)}.csv")
+    text_fields = cfg.get("nlp", {}).get("text_fields", ("headline", "summary"))
+
+    reports: list[TickerReport] = []
+    for t in tickers:
+        try:
+            prices = prices_p.get_prices(t, price_start, d.get("end"), d.get("interval", "1d"))
+            news = store.get_news(t, news_start, d.get("end"), today=now)
+            recent = prices[prices.index >= pd.Timestamp(news_start, tz=tz)]
+            feat = build_sentiment_features(recent, news, model, cfg)
+            scored = score_news(news, model, text_fields)
+            r = build_ticker_report(t, prices, feat, scored, strategy, now, cfg,
+                                    past.get(t.upper()))
+            r.own = t.upper() in own
+            reports.append(r)
+            print(f"[jelentés] {t}: kész ({len(news)} hír az elmúlt {rs['news_days']} napból)")
+        except Exception as e:  # noqa: BLE001 - egy ticker hibája ne állítsa le a többit
+            print(f"[jelentés] {t}: HIBA: {e}")
+            reports.append(TickerReport(t, {}, {}, error=str(e), own=t.upper() in own))
+    return reports, model, strategy, news_name
+
+
 def main(argv: list[str] | None = None, cfg: dict | None = None,
          now: pd.Timestamp | None = None) -> int:
     cfg = cfg or load_config()
@@ -52,34 +94,7 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
 
     tz = d["timezone"]
     now = now if now is not None else pd.Timestamp.now(tz=tz)
-    cache_dir = _abs(d.get("cache_dir", "data_cache"))
-    model = sentiment_model_from_config(cfg, args.model)
-    strategy = strategy_from_config(cfg)
-    prices_p = price_provider_from_config(cfg)
-    news_name = d.get("news", {}).get("provider", "finnhub")
-    store = NewsStore(news_provider_from_config(cfg), cache_dir, name=news_name, timezone=tz,
-                      seed_dir=cache_dir if news_name == "finnhub" else None)
-    news_start = (now - pd.Timedelta(days=int(rs["news_days"]))).strftime("%Y-%m-%d")
-    price_start = (now - pd.Timedelta(days=int(rs["price_days"]))).strftime("%Y-%m-%d")
-    past = load_past_results(cache_dir / f"backtest_per_ticker_{model_tag(model.name)}.csv")
-    text_fields = cfg.get("nlp", {}).get("text_fields", ("headline", "summary"))
-
-    reports: list[TickerReport] = []
-    for t in args.tickers:
-        try:
-            prices = prices_p.get_prices(t, price_start, d.get("end"), d.get("interval", "1d"))
-            news = store.get_news(t, news_start, d.get("end"), today=now)
-            recent = prices[prices.index >= pd.Timestamp(news_start, tz=tz)]
-            feat = build_sentiment_features(recent, news, model, cfg)
-            scored = score_news(news, model, text_fields)
-            r = build_ticker_report(t, prices, feat, scored, strategy, now, cfg,
-                                    past.get(t.upper()))
-            r.own = t.upper() in own
-            reports.append(r)
-            print(f"[jelentés] {t}: kész ({len(news)} hír az elmúlt {rs['news_days']} napból)")
-        except Exception as e:  # noqa: BLE001 - egy ticker hibája ne állítsa le a többit
-            print(f"[jelentés] {t}: HIBA: {e}")
-            reports.append(TickerReport(t, {}, {}, error=str(e), own=t.upper() in own))
+    reports, model, strategy, news_name = collect_reports(cfg, args.tickers, now, args.model)
 
     reports = order_reports(reports)
     ok = [r for r in reports if not r.error]

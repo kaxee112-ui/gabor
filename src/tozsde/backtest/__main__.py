@@ -18,11 +18,11 @@ from pathlib import Path
 import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config
-from ..data import default_news_start, news_provider_from_config, price_provider_from_config
-from ..nlp import build_sentiment_features, sentiment_model_from_config
+from ..nlp import sentiment_model_from_config
 from ..nlp.pipeline import MODELS
 from .engine import run_backtest
 from .factory import backtest_kwargs_from_config, strategy_from_config
+from .pipeline import load_sentiment_data
 from .strategies import AlwaysLong
 
 ROWS = [  # (kulcs, magyar név, formátum)
@@ -70,30 +70,10 @@ def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     model = sentiment_model_from_config(cfg, args.model)
-    prices_p = price_provider_from_config(cfg)
-    news_p = news_provider_from_config(cfg)
-    news_start = args.news_start or default_news_start(cfg)
-    warmup = int(cfg.get("backtest", {}).get("warmup_days", 200))
-    price_start = (pd.Timestamp(news_start) - pd.Timedelta(days=warmup)).strftime("%Y-%m-%d")
-
-    data: dict[str, pd.DataFrame] = {}
-    for t in args.tickers:
-        try:
-            prices = prices_p.get_prices(t, price_start, d.get("end"), d.get("interval", "1d"))
-            news = news_p.get_news(t, news_start, d.get("end"))
-            data[t] = build_sentiment_features(prices, news, model, cfg)
-        except Exception as e:  # noqa: BLE001 - egy ticker hibája ne állítsa le a többit
-            print(f"[backtest] {t}: HIBA, kihagyva: {e}")
-    if not data:
+    data, trade_start = load_sentiment_data(cfg, args.tickers, model, args.news_start)
+    if not data or trade_start is None:
         print("[backtest] Nincs használható adat.")
         return 1
-
-    # közös értékelési időszak: amikortól MINDEN tickernek van hírlefedettsége
-    starts = [df.index[df["news_count"].notna()].min() for df in data.values()]
-    if any(pd.isna(s) for s in starts):
-        print("[backtest] Valamelyik tickernek nincs hírlefedettsége.")
-        return 1
-    trade_start = max(starts)
 
     kw = backtest_kwargs_from_config(cfg)
     strategy = strategy_from_config(cfg)

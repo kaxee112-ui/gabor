@@ -18,7 +18,7 @@ tozsde/
 │   ├── risk/                 # stop-loss, take-profit, limitek, DD-vészfék   ✅ kész
 │   ├── backtest/             # motor, hangulat-stratégia, költségek, CLI        ✅ kész
 │   ├── metrics/              # Sharpe, Sortino, Max Drawdown, Profit Factor  ✅ kész
-│   └── validation/           # walk-forward felosztás                         ✅ kész
+│   └── validation/           # walk-forward / TimeSeriesSplit értékelés, CLI   ✅ kész
 ├── tests/                    # pytest
 ├── notebooks/                # feltáró elemzés (nem termelési kód)
 └── data_cache/               # letöltött adatok (gitignore)
@@ -143,10 +143,34 @@ eredményét nem módosítja. A "mindig long" ugyanazokkal a szabályokkal fut, 
 a hangulatjel hozzáadott értéke. Egyetlen időszak nem bizonyíték: a walk-forward értékelés a
 következő lépés.
 
+## Walk-forward értékelés
+
+```bash
+python -m tozsde.validation                  # config tickerei és beállításai
+python -m tozsde.validation --tickers AAPL
+```
+
+Az egy backtestnél szigorúbb próba. Az időt szakaszokra bontja (`validation`: alapból 120 nap
+tanuló + 1 nap kihagyás + 40 nap teszt, bővülő tanuló ablakkal; vagy `method: timeseries_split`).
+Minden szakaszban:
+
+1. a kis paraméterrács (`validation.param_grid`, alapból `entry_z` × `lookback` = 6 kombináció)
+   minden pontját lefuttatja **csak a tanuló szakasz végéig levágott adaton**, és a költségek
+   utáni Sharpe szerint legjobbat választja (holtversenynél a config alapértékét);
+2. ezzel a paraméterrel fut a következő, még nem látott teszt szakaszon.
+
+A végeredmény az összefűzött teszt szakaszoké (out-of-sample), a "mindig long"-gal összevetve.
+Kiírja szakaszonként a választott paramétert, a tanuló és a teszt Sharpe-ot (ha a teszt sokkal
+rosszabb, az overfitting jele), és hogy hány szakaszban verte a viszonyítási alapot. Kimenet:
+`data_cache/walkforward_folds.csv`, `walkforward_oos_returns.csv`. A teszt azt is ellenőrzi,
+hogy a tanuló futások soha nem látják a teszt szakasz adatát.
+
+Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez.
+
 ## Ütemterv
 
 1. ✅ Alap fájlstruktúra
 2. ✅ Adatgyűjtő modul (yfinance árfolyam, Finnhub / Alpha Vantage hírek, cache)
 3. ✅ NLP modul (VADER, FinBERT) + look-ahead tesztek
 4. ✅ Backtest motor (portfólió + kockázatkezelés beillesztve)
-5. Walk-forward értékelés és riport
+5. ✅ Walk-forward értékelés és riport

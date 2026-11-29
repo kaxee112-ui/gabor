@@ -1,0 +1,181 @@
+"""A böngészős felület számításainak tesztjei (hálózat nélkül)."""
+import json
+import math
+import threading
+import urllib.request
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tozsde.dashboard import (EstimateStore, compare, hit_rate, make_estimates, market_state,
+                              movers, premarket, target_session)
+from tozsde.dashboard import live, server
+from tozsde.dashboard.live import chart_payload
+
+NY = "America/New_York"
+
+
+def ts(s):
+    return pd.Timestamp(s, tz=NY)
+
+
+def test_target_session():
+    assert target_session(ts("2026-11-30 08:00")) == pd.Timestamp("2026-11-30", tz=NY)   # hétfő nyitás előtt
+    assert target_session(ts("2026-11-30 10:00")) == pd.Timestamp("2026-12-01", tz=NY)   # nyitás után: holnap
+    assert target_session(ts("2026-11-29 07:00")) == pd.Timestamp("2026-11-30", tz=NY)   # vasárnap: hétfő
+    assert target_session(ts("2026-11-27 17:00")) == pd.Timestamp("2026-11-30", tz=NY)   # péntek este: hétfő
+
+
+def test_market_state():
+    assert market_state(ts("2026-11-30 09:00")) == "nyitás előtt"
+    assert market_state(ts("2026-11-30 09:30")) == "nyitva"
+    assert market_state(ts("2026-11-30 16:00")) == "zárva"
+    assert market_state(ts("2026-11-29 12:00")) == "zárva"
+
+
+def rows():
+    vol = 0.01 * math.sqrt(252)   # napi 1% volatilitás
+    return [
+        {"ticker": "AAA", "own": False, "vol": vol, "fresh_z": -2.0, "fresh_count": 12, "pre": -0.01},
+        {"ticker": "BBB", "own": True, "vol": vol, "fresh_z": 1.5, "fresh_count": 8, "pre": None},
+        {"ticker": "CCC", "own": False, "vol": vol, "fresh_z": float("nan"), "z": 0.0, "fresh_count": 0},
+        {"ticker": "DDD", "own": False, "vol": float("nan"), "fresh_z": 3.0},   # nincs volatilitás: kimarad
+    ]
+
+
+def test_make_estimates_bands_and_order():
+    est = make_estimates(rows(), ts("2026-11-29 12:00"))
+    assert est["target_date"] == "2026-11-30" and est["before_open"]
+    assert [e["ticker"] for e in est["losers"]] == ["AAA"]
+    assert [e["ticker"] for e in est["winners"]] == ["BBB"]
+    a = est["losers"][0]
+    # közép = -1% + 0.25 * 1% * (-2) = -1.5%, sáv ±0.5%
+    assert a["center"] == pytest.approx(-0.015, abs=1e-4)
+    assert a["lo"] == pytest.approx(-0.020, abs=1e-4) and a["hi"] == pytest.approx(-0.010, abs=1e-4)
+    assert "negatív" in a["reason"] and "nyitás előtt" in a["reason"]
+    assert est["winners"][0]["own"] is True
+    assert len(est["all"]) == 3
+
+
+def test_store_keeps_first_estimate(tmp_path):
+    st = EstimateStore(tmp_path)
+    first = make_estimates(rows(), ts("2026-11-29 12:00"))
+    st.save_first(first)
+    later = make_estimates([dict(r, fresh_z=-r.get("fresh_z", 0) if r.get("fresh_z") == r.get("fresh_z") else 0)
+                            for r in rows()], ts("2026-11-30 08:00"))
+    kept = st.save_first(later)
+    assert kept["created_at"] == first["created_at"]
+    assert st.load("2026-11-30")["created_at"] == first["created_at"]
+
+
+def test_compare_and_hit_rate(tmp_path):
+    st = EstimateStore(tmp_path)
+    est = make_estimates(rows(), ts("2026-11-29 12:00"))
+    st.save_first(est)
+    c = compare(est, {"AAA": -0.012, "BBB": 0.03})
+    a = next(r for r in c if r["ticker"] == "AAA")
+    b = next(r for r in c if r["ticker"] == "BBB")
+    assert a["in_band"] and a["off"] == 0
+    assert not b["in_band"] and b["off"] > 0
+
+    daily = pd.DataFrame({"AAA": [100.0, 98.8], "BBB": [50.0, 51.5]},
+                         index=pd.to_datetime(["2026-11-27", "2026-11-30"]))
+    # zárás előtt még nem számít
+    assert hit_rate(st, daily, ts("2026-11-30 12:00"), 7)["total"] == 0
+    h = hit_rate(st, daily, ts("2026-11-30 17:00"), 7)
+    assert h["total"] == 2 and h["hits"] == 1 and h["rate"] == 0.5
+    assert h["mean_error"] == pytest.approx((abs(-0.012 - est["losers"][0]["center"])
+                                             + abs(0.03 - est["winners"][0]["center"])) / 2)
+
+
+def test_hit_rate_skips_late_estimate(tmp_path):
+    st = EstimateStore(tmp_path)
+    est = make_estimates(rows(), ts("2026-11-29 12:00"))
+    est["before_open"] = False
+    st.save_first(est)
+    daily = pd.DataFrame({"AAA": [100.0, 98.8]}, index=pd.to_datetime(["2026-11-27", "2026-11-30"]))
+    assert hit_rate(st, daily, ts("2026-11-30 17:00"), 7)["total"] == 0
+
+
+def intraday(prepost=False):
+    idx = []
+    for day in ["2026-11-26", "2026-11-27"]:
+        start = "04:00" if prepost else "09:30"
+        end = "19:55" if prepost else "15:55"
+        idx += list(pd.date_range(f"{day} {start}", f"{day} {end}", freq="5min", tz=NY))
+    idx = pd.DatetimeIndex(idx)
+    df = pd.DataFrame(index=idx, data={"AAA": 100.0, "BBB": 100.0, "CCC": 100.0})
+    d2 = idx.date == pd.Timestamp("2026-11-27").date()
+    t930 = idx == ts("2026-11-27 09:30")
+    df.loc[d2 & (idx >= ts("2026-11-27 09:30")), "AAA"] = 97.0
+    df.loc[d2 & (idx >= ts("2026-11-27 09:30")), "BBB"] = 102.0
+    df.loc[d2 & (idx > ts("2026-11-27 09:30")), "CCC"] = 105.0   # a 9:35-ös pillanatkép után mozdul
+    assert t930.sum() == 1
+    return df
+
+
+def test_movers_snapshot_after_open():
+    m = movers(intraday(), snapshot_min=5, n=5)
+    assert m["session_date"] == "2026-11-27" and m["snapshot"] == "09:35"
+    assert [r["ticker"] for r in m["fallers"]] == ["AAA"]
+    assert [r["ticker"] for r in m["risers"]] == ["BBB"]       # CCC a pillanatkép után mozdult
+    assert m["fallers"][0]["chg"] == pytest.approx(-0.03)
+    assert m["current"]["CCC"]["chg"] == pytest.approx(0.05)
+
+
+def test_premarket_only_before_open():
+    df = intraday(prepost=True)
+    df.loc[(df.index.date == pd.Timestamp("2026-11-27").date()) & (df.index < ts("2026-11-27 09:30")), "AAA"] = 99.0
+    pre = premarket(df, ts("2026-11-27 09:00"))
+    assert pre["AAA"] == pytest.approx(-0.01)
+    assert premarket(df, ts("2026-11-27 10:00")) == {}
+
+
+def test_chart_payload_1d_uses_previous_close():
+    idx = pd.date_range("2026-11-26 09:30", periods=3, freq="5min", tz=NY).append(
+        pd.date_range("2026-11-27 09:30", periods=3, freq="5min", tz=NY))
+    h = pd.DataFrame({"Close": [10, 11, 12, 13, 14, 15]}, index=idx)
+    p = chart_payload("AAA", "1D", h)
+    assert len(p["points"]) == 3 and p["first"] == 12 and p["last"] == 15 and p["intraday"]
+    p = chart_payload("AAA", "1M", h)
+    assert p["first"] == 10 and not p["intraday"]
+
+
+def test_server_overview_and_http(tmp_path, monkeypatch):
+    from tozsde.config import load_config
+    cfg = load_config()
+    cfg["data"]["cache_dir"] = str(tmp_path)
+    cfg["data"]["tickers"] = ["AAA", "BBB", "CCC"]
+    cfg["data"]["own_tickers"] = ["BBB"]
+    app = server.Dashboard(cfg)
+    monkeypatch.setattr(app, "ensure_estimate", lambda now=None: None)
+    monkeypatch.setattr(live, "fetch_intraday", lambda t, prepost=False: intraday())
+    monkeypatch.setattr(live, "fetch_daily", lambda t, period="3mo": pd.DataFrame())
+    est = make_estimates(rows()[:2], ts("2026-11-26 20:00"))
+    assert est["target_date"] == "2026-11-27"
+    app.store.save_first(est)
+    o = app.overview(ts("2026-11-27 12:00"))
+    assert o["market"] == "nyitva"
+    assert o["movers"]["snapshot_local"] == "15:35"
+    assert o["estimate"]["target_date"] == "2026-11-27"
+    aaa = o["estimate"]["losers"][0]
+    assert aaa["ticker"] == "AAA" and aaa["actual"] == pytest.approx(-0.03)
+    json.dumps(o)   # JSON-képes (NaN nélkül)
+
+    monkeypatch.setattr(live, "fetch_chart", lambda t, tf: {"ticker": t, "tf": tf, "points": []})
+    srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        html = urllib.request.urlopen(base + "/").read().decode("utf-8")
+        assert "Tájékoztató becslés" in html and "nem vételi vagy eladási jelzés" in html
+        c = json.loads(urllib.request.urlopen(base + "/api/chart?t=AAA&tf=1W").read())
+        assert c["tf"] == "1W"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/api/chart?t=ZZZ&tf=1W")
+        assert e.value.code == 400
+    finally:
+        srv.shutdown()
+        srv.server_close()

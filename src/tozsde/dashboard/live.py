@@ -1,0 +1,182 @@
+"""Élő (kb. 15 perccel késleltetett, ingyenes) árfolyamadat a felülethez, yfinance-ből.
+
+A számító függvények DataFrame-et kapnak (hálózat nélkül tesztelhetők),
+a `fetch_*` függvények töltenek le, rövid ideig gyorsítótárazva.
+"""
+from __future__ import annotations
+
+import math
+import threading
+import time
+from typing import Any, Callable
+
+import pandas as pd
+
+NY = "America/New_York"
+INDEX_SYMBOL = {"SPX": "^GSPC"}
+
+# időtáv-gomb -> (yfinance period, interval)
+TIMEFRAMES = {
+    "1D": ("5d", "5m"),
+    "1W": ("5d", "30m"),
+    "1M": ("1mo", "1d"),
+    "6M": ("6mo", "1d"),
+    "1Y": ("1y", "1d"),
+}
+
+
+class TTLCache:
+    def __init__(self):
+        self._d: dict[Any, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key, ttl: float, fn: Callable[[], Any]):
+        with self._lock:
+            hit = self._d.get(key)
+            if hit and time.time() - hit[0] < ttl:
+                return hit[1]
+        val = fn()
+        with self._lock:
+            self._d[key] = (time.time(), val)
+        return val
+
+
+CACHE = TTLCache()
+
+
+def market_state(now: pd.Timestamp) -> str:
+    """"nyitva" | "nyitás előtt" | "zárva" (NY idő, ünnepnapokat nem ismer)."""
+    n = now.tz_convert(NY)
+    if n.weekday() >= 5:
+        return "zárva"
+    t = n.hour * 60 + n.minute
+    if t < 9 * 60 + 30:
+        return "nyitás előtt"
+    if t < 16 * 60:
+        return "nyitva"
+    return "zárva"
+
+
+def _regular(df: pd.DataFrame) -> pd.DataFrame:
+    return df.between_time("09:30", "15:59")
+
+
+def movers(close: pd.DataFrame, snapshot_min: int = 5, n: int = 6,
+           now: pd.Timestamp | None = None) -> dict[str, Any]:
+    """Esők és emelkedők a nyitás után `snapshot_min` perccel, plusz a mostani állás.
+
+    close: 5 perces záróárak (index: tz-aware NY idő, oszlop: ticker),
+    több napra, nyitás előtti / utáni sávval vagy anélkül.
+    A változás az előző kereskedési nap utolsó rendes bárjához mér."""
+    close = close.sort_index()
+    reg = _regular(close)
+    if reg.empty:
+        return {"session_date": None, "fallers": [], "risers": [], "current": {}}
+    dates = sorted(set(reg.index.date))
+    day = dates[-1]
+    prev_days = [d for d in dates if d < day]
+    today = reg[reg.index.date == day]
+    if not prev_days:
+        return {"session_date": str(day), "fallers": [], "risers": [], "current": {}}
+    prev = reg[reg.index.date == prev_days[-1]].ffill().iloc[-1]
+    # az 5 perces bár időbélyege a kezdete: a 9:30-as bár zárása = 9:35-ös ár
+    snap_end = pd.Timestamp(f"{day} 09:30", tz=NY) + pd.Timedelta(minutes=snapshot_min)
+    snap_rows = today[today.index < snap_end]
+    out: dict[str, Any] = {"session_date": str(day), "snapshot": f"{snap_end:%H:%M}"}
+    if snap_rows.empty:
+        out.update(fallers=[], risers=[])
+    else:
+        snap = snap_rows.ffill().iloc[-1]
+        ch = (snap / prev - 1).dropna()
+        rows = [{"ticker": t, "price": float(snap[t]), "chg": float(c)} for t, c in ch.items()]
+        rows.sort(key=lambda r: r["chg"])
+        out["fallers"] = [r for r in rows if r["chg"] < 0][:n]
+        out["risers"] = [r for r in reversed(rows) if r["chg"] > 0][:n]
+    last = today.ffill().iloc[-1]
+    cur = (last / prev - 1).dropna()
+    out["current"] = {t: {"price": float(last[t]), "chg": float(c)} for t, c in cur.items()}
+    out["prev_close"] = {t: float(v) for t, v in prev.dropna().items()}
+    out["last_time"] = f"{today.index[-1] + pd.Timedelta(minutes=5):%H:%M}"
+    return out
+
+
+def premarket(close_prepost: pd.DataFrame, now: pd.Timestamp) -> dict[str, float]:
+    """Nyitás előtti változás tickerenként (tört), csak a mai nyitás előtt van értelme."""
+    now = now.tz_convert(NY)
+    if market_state(now) != "nyitás előtt" or close_prepost.empty:
+        return {}
+    df = close_prepost.sort_index()
+    today = now.date()
+    reg = _regular(df)
+    prev_reg = reg[reg.index.date < today]
+    pre = df[(df.index.date == today) & (df.index < pd.Timestamp(f"{today} 09:30", tz=NY))]
+    if prev_reg.empty or pre.empty:
+        return {}
+    prev = prev_reg.ffill().iloc[-1]
+    last = pre.ffill().iloc[-1]
+    ch = (last / prev - 1).dropna()
+    return {t: float(c) for t, c in ch.items() if not math.isnan(c)}
+
+
+def _close_frame(raw: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
+    if raw is None or raw.empty:
+        return pd.DataFrame()
+    if isinstance(raw.columns, pd.MultiIndex):
+        c = raw["Close"]
+    else:
+        c = raw[["Close"]].rename(columns={"Close": tickers[0]})
+    idx = c.index
+    if getattr(idx, "tz", None) is None:
+        c.index = idx.tz_localize("UTC").tz_convert(NY)
+    else:
+        c.index = idx.tz_convert(NY)
+    return c
+
+
+def fetch_intraday(tickers: list[str], prepost: bool = False) -> pd.DataFrame:
+    import yfinance as yf
+
+    def load():
+        raw = yf.download(tickers, period="5d", interval="5m", prepost=prepost,
+                          auto_adjust=False, progress=False, threads=True)
+        return _close_frame(raw, tickers)
+    return CACHE.get(("intra", tuple(tickers), prepost), 60, load)
+
+
+def fetch_daily(tickers: list[str], period: str = "3mo") -> pd.DataFrame:
+    import yfinance as yf
+
+    def load():
+        raw = yf.download(tickers, period=period, interval="1d", auto_adjust=False,
+                          progress=False, threads=True)
+        c = _close_frame(raw, tickers)
+        c.index = pd.DatetimeIndex(c.index.date)
+        return c
+    return CACHE.get(("daily", tuple(tickers), period), 3600, load)
+
+
+def fetch_chart(ticker: str, tf: str) -> dict[str, Any]:
+    import yfinance as yf
+    period, interval = TIMEFRAMES[tf]
+    sym = INDEX_SYMBOL.get(ticker, ticker)
+
+    def load():
+        h = yf.Ticker(sym).history(period=period, interval=interval, auto_adjust=False)
+        return chart_payload(ticker, tf, h)
+    return CACHE.get(("chart", ticker, tf), 60 if tf in ("1D", "1W") else 900, load)
+
+
+def chart_payload(ticker: str, tf: str, h: pd.DataFrame) -> dict[str, Any]:
+    if h is None or h.empty:
+        return {"ticker": ticker, "tf": tf, "points": []}
+    s = h["Close"].dropna()
+    base = None
+    if tf == "1D":   # csak a legutolsó kereskedési nap, az előző zárásához mérve
+        last_day = s.index[-1].date()
+        before = s[s.index.date < last_day]
+        base = float(before.iloc[-1]) if len(before) else None
+        s = s[s.index.date == last_day]
+    pts = [[int(ts.timestamp() * 1000), round(float(v), 4)] for ts, v in s.items()]
+    return {"ticker": ticker, "tf": tf, "points": pts,
+            "last": float(s.iloc[-1]), "first": base if base is not None else float(s.iloc[0]),
+            "intraday": TIMEFRAMES[tf][1] != "1d"}

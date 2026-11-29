@@ -222,3 +222,12 @@ def test_cli_runs_offline(monkeypatch, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Sharpe" in out and "Mindig long" in out
     assert (tmp_path / "backtest_trades.csv").exists()
+
+
+def test_win_rate_counts_open_winning_trade():
+    # egy stoppal zárt vesztes, utána egy nyitva maradt nyerő kötés
+    c = [100, 100, 100, 90] + [90] * 4 + [100, 110]
+    df = bars(c, open_=c, warmup=W)
+    r = run_backtest(df, Fixed(1.0), NO_COST, FULL, StopRule(0.05, reentry_bars=3), PLAIN)
+    assert r.metrics["n_trades"] == 2 and r.metrics["open_trades"] == 1
+    assert r.metrics["win_rate"] == 0.5

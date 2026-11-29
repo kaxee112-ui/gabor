@@ -299,10 +299,12 @@ def backtest_metrics(res: BacktestResult, initial_capital: float,
     gross_w = res.positions.abs().sum(axis=1)
     m["exposure"] = float(gross_w.mean()) if len(gross_w) else float("nan")
     t = res.trades if res.trades is not None else pd.DataFrame(columns=TRADE_COLUMNS)
-    closed = t[t["exit_reason"] != "open"]
+    # a végén nyitva maradt kötés is számít (utolsó záróáron értékelve): nélküle egy
+    # hosszan tartott nyerő pozíció kimaradna, és csak a stoppal zárt vesztesek maradnának
     m["n_trades"] = int(len(t))
-    m["win_rate"] = float((closed["return_net"] > 0).mean()) if len(closed) else float("nan")
-    m["avg_trade_return"] = float(closed["return_net"].mean()) if len(closed) else float("nan")
+    m["open_trades"] = int((t["exit_reason"] == "open").sum())
+    m["win_rate"] = float((t["return_net"] > 0).mean()) if len(t) else float("nan")
+    m["avg_trade_return"] = float(t["return_net"].mean()) if len(t) else float("nan")
     m["stop_exits"] = int(t["exit_reason"].isin(["stop", "take_profit"]).sum())
     m["drawdown_stops"] = len(res.drawdown_events)
     m["final_equity"] = float(res.equity.iloc[-1]) if res.equity is not None and len(res.equity) \

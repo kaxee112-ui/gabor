@@ -18,7 +18,8 @@ tozsde/
 │   ├── risk/                 # stop-loss, take-profit, limitek, DD-vészfék   ✅ kész
 │   ├── backtest/             # motor, hangulat-stratégia, költségek, CLI        ✅ kész
 │   ├── metrics/              # Sharpe, Sortino, Max Drawdown, Profit Factor  ✅ kész
-│   └── validation/           # walk-forward / TimeSeriesSplit értékelés, CLI   ✅ kész
+│   ├── validation/           # walk-forward / TimeSeriesSplit értékelés, CLI   ✅ kész
+│   └── report/               # napi döntéstámogató jelentés (HTML + szöveg)  ✅ kész
 ├── tests/                    # pytest
 ├── notebooks/                # feltáró elemzés (nem termelési kód)
 └── data_cache/               # letöltött adatok (gitignore)
@@ -209,6 +210,36 @@ long**: mindig long állandó, a fékes változat átlagos méretével. Ha ez ug
 visszaesés csak a kisebb pozícióból jön, nem a hírekből; (3) walk-forward, ahol a fék küszöbét és
 mértékét (`brake.param_grid`, 3 × 2) csak a tanuló szakaszon választja, Sortino szerint.
 Kimenet: `data_cache/brake_equity.csv`, `brake_per_ticker.csv`, `brake_walkforward_folds_<modell>.csv`.
+
+## Napi döntéstámogató jelentés
+
+```bash
+python -m tozsde.report            # a config összes részvényére, VADER-rel
+python -m tozsde.report --open     # utána megnyitja a böngészőben
+```
+
+Windows-on elég duplán kattintani a `napi_jelentes.cmd` fájlra. A kimenet a
+`jelentesek/jelentes_<dátum>.html` (és `.txt`). Részvényenként:
+
+* **Hírhangulat** a legutolsó kereskedési napon: a részvény saját elmúlt 60 napjához
+  mérve (z-érték), az 5 nappal korábbihoz képesti változással, a hírszámmal és azzal,
+  hogy megbízható-e (kevés hírnél nem az).
+* **Friss hírek**: az utolsó nap 15:30-a (New York) óta, reggel ezek az éjszakai hírek,
+  a legpozitívabb és legnegatívabb címekkel.
+* **Trend** (50 és 200 napos átlag), **volatilitás** a szokásoshoz képest, távolság az
+  egyéves csúcstól, **stop-szintek** (a config 5%-os stopja és 2×ATR).
+* **Figyelendő** pontok, és ha van, a backtest tickerenkénti eredménye.
+* A saját részvények (`data.own_tickers`) „saját” címkével, a lista elején.
+
+**Ez nem vételi / eladási jelzés.** A backtest szerint a hangulat önmagában nem adott
+előnyt a mindig tartott portfólióhoz képest; ezt a jelentés teteje is kiírja
+(`report.backtest_note`, új backtest után frissítendő).
+
+A hírek növekményesen töltődnek (`data_cache/news_store_*.pkl`): naponta csak az új
+napok jönnek le, az első futás a korábbi teljes letöltésekből indul. Look-ahead nincs:
+árfolyam csak a lezárt napig, a hangulat ugyanazzal a 15:30-as döntési idővel, mint a
+backtestben. Beállítások: `report:` a `config/settings.yaml`-ban. Automatikus reggeli
+futás (pl. Windows Feladatütemező) nincs beállítva.
 
 ## Ütemterv
 

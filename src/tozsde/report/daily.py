@@ -59,6 +59,7 @@ class TickerReport:
     flags: list[str] = field(default_factory=list)
     past: dict[str, Any] | None = None
     error: str | None = None
+    own: bool = False   # Gábor saját részvénye (data.own_tickers)
 
 
 def sentiment_label(z: float, hi: float, lo: float) -> str:
@@ -172,6 +173,15 @@ def build_ticker_report(ticker: str, prices: pd.DataFrame, feat: pd.DataFrame,
     return TickerReport(ticker, price, sent, heads, build_flags(price, sent, rs), past)
 
 
+def order_reports(reports: list[TickerReport]) -> list[TickerReport]:
+    """Saját részvények elöl (eredeti sorrendben), utána a többi a figyelendő
+    pontok száma szerint csökkenően, a hibásak a végén."""
+    own = [r for r in reports if r.own]
+    rest = [r for r in reports if not r.own]
+    rest.sort(key=lambda r: (r.error is not None, -len(r.flags)))
+    return own + rest
+
+
 def load_past_results(path) -> dict[str, dict[str, Any]]:
     """A backtest tickerenkénti eredménye (backtest_per_ticker_<modell>.csv), ha van."""
     try:
@@ -228,11 +238,12 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
     L.append("")
     for r in reports:
         if r.error:
-            L.append(f"■ {r.ticker}: HIBA, kimaradt ({r.error})")
+            L.append(f"■ {r.ticker}{' [SAJÁT]' if r.own else ''}: HIBA, kimaradt ({r.error})")
             L.append("")
             continue
         p, s = r.price, r.sentiment
-        L.append(f"■ {r.ticker}  {_num(p['close'])} USD  (1 nap {_pct(p['chg_1d'])}, "
+        tag = " [SAJÁT]" if r.own else ""
+        L.append(f"■ {r.ticker}{tag}  {_num(p['close'])} USD  (1 nap {_pct(p['chg_1d'])}, "
                  f"1 hét {_pct(p['chg_1w'])}, 1 hónap {_pct(p['chg_1m'])})")
         L.append(f"  Hírhangulat: {_z_text(s)} | hírek: {_num(s['news_count'], 0)} "
                  f"(szokásos {_num(s['news_baseline'], 0)}), "
@@ -280,6 +291,10 @@ th{font-size:13px;color:var(--muted);font-weight:600}tr:last-child td{border-bot
 .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0}
 .card dt{color:var(--muted)}.card dd{margin:0}
+.own{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;
+background:var(--accent);color:var(--card);margin-left:6px;vertical-align:middle}
+tr.ownrow td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.card.owncard{border:2px solid var(--accent)}
 .flags{margin:8px 0 0;padding:8px 10px;background:var(--warnbg);border-radius:8px;color:var(--warn)}
 .heads{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.heads li{margin:3px 0}
 .heads a{color:inherit}
@@ -300,14 +315,16 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
     e = html.escape
     rows, cards = [], []
     for r in reports:
+        badge = "<span class='own'>saját</span>" if r.own else ""
+        trc = " class='ownrow'" if r.own else ""
         if r.error:
-            rows.append(f"<tr><td><b>{e(r.ticker)}</b></td><td colspan='8' class='neg'>"
+            rows.append(f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td colspan='8' class='neg'>"
                         f"Hiba, kimaradt: {e(r.error)}</td></tr>")
             continue
         p, s = r.price, r.sentiment
         rel = "" if s["reliable"] else " <span class='warn'>(nem megbízható)</span>"
         rows.append(
-            f"<tr><td><b>{e(r.ticker)}</b></td><td class='num'>{_num(p['close'])}</td>"
+            f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td class='num'>{_num(p['close'])}</td>"
             f"<td class='num {_cls(p['chg_1d'])}'>{_pct(p['chg_1d'])}</td>"
             f"<td class='num {_cls(p['chg_1m'])}'>{_pct(p['chg_1m'])}</td>"
             f"<td>{e(p['trend'])}</td><td>{e(p['vol_level'])}</td>"
@@ -327,7 +344,7 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
                     f"mindig long {_pct(r.past['long_return'])}</dd>")
         flags = ("<div class='flags'>Figyelendő: " + e("; ".join(r.flags)) + "</div>") if r.flags else ""
         cards.append(f"""
-<section class="card"><div class="top"><h2>{e(r.ticker)}</h2>
+<section class="card{' owncard' if r.own else ''}"><div class="top"><h2>{e(r.ticker)}{badge}</h2>
 <span class="num">{_num(p['close'])} USD <span class="{_cls(p['chg_1d'])}">{_pct(p['chg_1d'])}</span></span></div>
 <dl>
 <dt>Hírhangulat</dt><dd class="{_sent_cls(s['label'])}">{e(_z_text(s))}</dd>

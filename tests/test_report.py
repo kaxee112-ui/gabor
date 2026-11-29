@@ -200,3 +200,32 @@ def test_cli_end_to_end(tmp_path, monkeypatch):
     page = (tmp_path / "out" / "jelentes_2025-06-30.html").read_text(encoding="utf-8")
     assert "AAA" in page and "Hiba, kimaradt" in page
     assert (tmp_path / "out" / "jelentes_2025-06-30.txt").exists()
+
+
+def test_own_tickers_first_and_marked(tmp_path, monkeypatch):
+    from tozsde.report import TickerReport, order_reports
+    a = TickerReport("AAA", {}, {}, flags=["x"])
+    b = TickerReport("BBB", {}, {}, flags=["x", "y"])
+    c = TickerReport("OWN", {}, {}, own=True)
+    e = TickerReport("ERR", {}, {}, error="hiba")
+    assert [r.ticker for r in order_reports([a, e, b, c])] == ["OWN", "BBB", "AAA", "ERR"]
+
+    cfg = load_config()
+    cfg["data"]["cache_dir"] = str(tmp_path / "cache")
+    cfg["data"]["tickers"] = ["AAA", "OWN"]
+    cfg["data"]["own_tickers"] = ["OWN"]
+    cfg["nlp"]["cache_scores"] = False
+
+    class FakePrices:
+        def get_prices(self, t, start, end=None, interval="1d"):
+            return _prices(300)
+
+    monkeypatch.setattr(report_cli, "price_provider_from_config", lambda c: FakePrices())
+    monkeypatch.setattr(report_cli, "news_provider_from_config", lambda c: FakeNews())
+    monkeypatch.setattr(report_cli, "sentiment_model_from_config", lambda c, m=None: FakeModel())
+    now = pd.Timestamp("2025-06-30 03:00", tz=NY)
+    assert report_cli.main(["--out", str(tmp_path / "out")], cfg, now=now) == 0
+    txt = (tmp_path / "out" / "jelentes_2025-06-30.txt").read_text(encoding="utf-8")
+    assert txt.index("OWN [SAJÁT]") < txt.index("■ AAA")
+    page = (tmp_path / "out" / "jelentes_2025-06-30.html").read_text(encoding="utf-8")
+    assert "<span class='own'>saját</span>" in page

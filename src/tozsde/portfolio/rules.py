@@ -41,7 +41,8 @@ def target_weights(signals: pd.DataFrame, closes: pd.DataFrame,
     """Előjeles célsúly eszközönként (a tőke arányában).
 
     súly = irány (-1/0/+1) * alap súly (egyenlő / inverz vol) * vol-target szorzó,
-    utána |súly| <= max_position_weight, és sum|súly| <= max_gross_exposure.
+    utána |súly| <= max_position_weight, és sum|súly| <= max_gross_exposure,
+    végül * |jel| (köztes jel, pl. 0.5 = a teljes méret fele).
     A korlátok miatt kimaradó rész készpénzben marad (nincs újraelosztás).
     """
     signals = signals.reindex(columns=closes.columns).fillna(0.0)
@@ -56,11 +57,13 @@ def target_weights(signals: pd.DataFrame, closes: pd.DataFrame,
             for c in closes.columns}, index=closes.index)
     else:
         scale = pd.DataFrame(1.0, index=closes.index, columns=closes.columns)
-    w = np.sign(signals) * base * scale
+    sig = signals.clip(-1.0, 1.0)
+    w = np.sign(sig) * base * scale
     w = w.clip(lower=-limits.max_position_weight, upper=limits.max_position_weight)
     gross = w.abs().sum(axis=1)
     over = (gross / limits.max_gross_exposure).clip(lower=1.0)
-    return w.div(over, axis=0).fillna(0.0)
+    # részleges jel (pl. vészfék 0.5) a korlátok UTÁN szoroz: a "teljes" pozíció fele
+    return (w.div(over, axis=0) * sig.abs()).fillna(0.0)
 
 
 def rebalance_days(index: pd.DatetimeIndex, rule: str) -> pd.Series:

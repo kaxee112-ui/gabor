@@ -6,7 +6,7 @@ from typing import Any
 from ..portfolio import PortfolioRules
 from ..risk import RiskLimits, StopRule
 from .costs import CostModel
-from .strategies import SentimentStrategy
+from .strategies import SentimentBrake, SentimentStrategy
 
 EXECUTIONS = ("next_open",)
 
@@ -54,6 +54,19 @@ def strategy_from_config(cfg: dict[str, Any], **overrides: Any) -> SentimentStra
     if name != "sentiment":
         raise ValueError(f"Ismeretlen stratégia: {name!r} (jelenleg: 'sentiment').")
     return SentimentStrategy(**s)
+
+
+BRAKE_KEYS = ("lookback", "min_periods", "brake_z", "release_z", "scale")
+
+
+def brake_from_config(cfg: dict[str, Any], label: str = "", **overrides: Any) -> SentimentBrake:
+    """A config `brake` része (+ a `strategy` megbízhatósági szabályai); az `overrides`
+    felülírja (walk-forward rács)."""
+    b, s = cfg.get("brake", {}), cfg.get("strategy", {})
+    kw = {k: b[k] for k in BRAKE_KEYS if k in b}
+    kw.update(min_news_count=s.get("min_news_count", 0), min_news_ratio=s.get("min_news_ratio", 0.0))
+    kw.update(overrides)
+    return SentimentBrake(label=label, **kw)
 
 
 def backtest_kwargs_from_config(cfg: dict[str, Any]) -> dict[str, Any]:

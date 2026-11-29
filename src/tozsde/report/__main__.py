@@ -21,12 +21,12 @@ import pandas as pd
 
 from ..backtest import strategy_from_config
 from ..backtest.__main__ import model_tag
-from ..config import PROJECT_ROOT, load_config
+from ..config import PROJECT_ROOT, load_config, own_tickers
 from ..data import NewsStore, news_provider_from_config, price_provider_from_config
 from ..nlp import build_sentiment_features, sentiment_model_from_config
 from ..nlp.pipeline import MODELS, score_news
-from .daily import (TickerReport, build_ticker_report, load_past_results, render_html,
-                    render_text, report_settings)
+from .daily import (TickerReport, build_ticker_report, load_past_results, order_reports,
+                    render_html, render_text, report_settings)
 
 
 def _abs(p: str | Path) -> Path:
@@ -40,7 +40,9 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
     d = cfg["data"]
     rs = report_settings(cfg)
     p = argparse.ArgumentParser(description="Napi döntéstámogató jelentés (nem kereskedési jelzés).")
-    p.add_argument("--tickers", nargs="+", default=d["tickers"])
+    own = own_tickers(cfg)
+    default = list(dict.fromkeys(own + [str(t).upper() for t in d["tickers"]]))
+    p.add_argument("--tickers", nargs="+", default=default)
     p.add_argument("--model", choices=MODELS, default=None)
     p.add_argument("--out", default=rs.get("out_dir", "jelentesek"))
     p.add_argument("--open", action="store_true", help="a kész HTML-t megnyitja a böngészőben")
@@ -70,13 +72,16 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
             recent = prices[prices.index >= pd.Timestamp(news_start, tz=tz)]
             feat = build_sentiment_features(recent, news, model, cfg)
             scored = score_news(news, model, text_fields)
-            reports.append(build_ticker_report(t, prices, feat, scored, strategy, now, cfg,
-                                               past.get(t.upper())))
+            r = build_ticker_report(t, prices, feat, scored, strategy, now, cfg,
+                                    past.get(t.upper()))
+            r.own = t.upper() in own
+            reports.append(r)
             print(f"[jelentés] {t}: kész ({len(news)} hír az elmúlt {rs['news_days']} napból)")
         except Exception as e:  # noqa: BLE001 - egy ticker hibája ne állítsa le a többit
             print(f"[jelentés] {t}: HIBA: {e}")
-            reports.append(TickerReport(t, {}, {}, error=str(e)))
+            reports.append(TickerReport(t, {}, {}, error=str(e), own=t.upper() in own))
 
+    reports = order_reports(reports)
     ok = [r for r in reports if not r.error]
     if not ok:
         print("[jelentés] Egyik részvényhez sem sikerült adatot szerezni.")

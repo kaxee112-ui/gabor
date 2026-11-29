@@ -1,9 +1,20 @@
 # Központi beállítások. Minden modul innen olvas, kódban nincs "mágikus szám".
 data:
-  # 10 nagy, likvid, sok hírrel rendelkező amerikai részvény, különböző szektorokból:
-  # tech (AAPL, MSFT, NVDA), kommunikáció (GOOGL), fogyasztói (AMZN, WMT),
-  # pénzügy (JPM), energia (XOM), egészségügy (JNJ), ipar (BA).
-  tickers: ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "WMT", "JPM", "XOM", "JNJ", "BA"]
+  # Az 50 legnagyobb amerikai cég piaci kapitalizáció szerint (2026. november,
+  # marketcapwatch.com), plusz Gábor saját részvényei közül ami nincs benne (RBLX).
+  # Yahoo-jelölés: BRK-B (a Finnhub hírekhez a kód BRK.B-re fordítja).
+  # A rövid múltú papírok (SPCX: tőzsdén 2026-06-12 óta, ANT) a közös
+  # backtestből automatikusan kimaradnak (lásd backtest.min_history_days),
+  # a letöltés és a napi jelentés viszont tartalmazza őket.
+  tickers: ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "SPCX", "META", "TSLA", "AVGO", "LLY",
+            "BRK-B", "ANT", "WMT", "JPM", "V", "MU", "AMD", "JNJ", "XOM", "MA",
+            "ABBV", "COST", "KO", "PLTR", "CVX", "PG", "CSCO", "HD", "MRK", "BAC",
+            "GE", "ORCL", "UNH", "INTC", "PANW", "PM", "RTX", "MS", "TXN", "CAT",
+            "AMGN", "AMAT", "TMO", "NFLX", "WFC", "GS", "LRCX", "IBM", "CRWD", "ANET",
+            "RBLX"]
+  # Gábor saját részvényei ("saját" címke): a jelentések ezeket kiemelhetik.
+  # Mindegyiknek szerepelnie kell a tickers listában is (teszt ellenőrzi).
+  own_tickers: ["TSLA", "SPCX", "RBLX", "NVDA"]
   start: "2018-01-01"
   end: null              # null = mai nap
   interval: "1d"
@@ -65,6 +76,11 @@ backtest:
   execution: "next_open"
   adjust_dividends: true # OHLC korrekció adj_close/close aránnyal (osztalékkal együtt)
   warmup_days: 200       # naptári nap ár a hírlefedettség előtt (vol-becslés bemelegítése)
+  # Ha egy ticker árfolyama ennyi naptári nappal később kezdődik, mint a kért
+  # kezdet (hírek előtti bemelegítés), a közös backtestből kimarad: különben a
+  # közös időszak (minden tickernek van adata) az új papír tőzsdei múltjára
+  # zsugorodna. Ünnepnapok miatt van pár nap tűrés.
+  min_history_days: 10
 
 # A hír-hangulat stratégia. Kevés paraméter, szándékosan (overfitting ellen).
 strategy:
@@ -79,6 +95,21 @@ strategy:
   # napi 5-30 hír a szokásos 40-100 helyett.)
   min_news_count: 20     # ennél kevesebb hír a döntési ablakban = nem cselekszik
   min_news_ratio: 0.5    # a szokásos hírszám (news_baseline) ennyiszerese alatt sem
+
+# Hangulat mint VÉSZFÉK (python -m tozsde.backtest.brake): az alap a "mindig long",
+# a hangulat vételt nem ad, csak erősen negatív hírnél csökkent / zár.
+# A z-pontszám és a megbízhatósági szabály (min_news_*) a strategy részből jön.
+brake:
+  lookback: 60
+  min_periods: 20
+  brake_z: 1.5           # fék, ha a hangulat z-pontszáma -1.5 alá esik (szokatlanul negatív)
+  release_z: 0.0         # felenged, ha a z újra 0 fölé megy (visszatért a szokásosra)
+  scale: 0.0             # fék alatt a teljes méret ennyiszerese: 0 = lezár, 0.5 = felére
+  score: "sortino"       # walk-forwardban ez alapján választ (a cél a lefelé kockázat)
+  # Kicsi rács, az első érték az alapértelmezés (holtversenynél az nyer).
+  param_grid:
+    brake_z: [1.5, 1.0, 2.0]
+    scale: [0.0, 0.5]
 
 portfolio:
   weighting: "inverse_vol"   # "equal" | "inverse_vol"

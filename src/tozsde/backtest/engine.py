@@ -56,7 +56,8 @@ class Strategy(ABC):
 
     @abstractmethod
     def generate_signals(self, data: pd.DataFrame) -> pd.Series:
-        """Célirány barokként: -1 (short), 0 (nincs), +1 (long).
+        """Célirány barokként: -1 (short), 0 (nincs), +1 (long). Köztes érték
+        (pl. 0.5) a teljes méret ennyiszerese (részleges pozíció, pl. vészfék).
 
         A t sor értéke csak a t sorig ismert adatot használhatja (rolling,
         soha nem center=True, nem shift(-1)). A végrehajtás t+1 nyitón történik.
@@ -120,7 +121,7 @@ def _signals(data: dict[str, pd.DataFrame], strategy: Strategy) -> pd.DataFrame:
         s = strategy.generate_signals(df)
         if not isinstance(s, pd.Series) or not s.index.equals(df.index):
             raise ValueError(f"{strategy.name}: a szignál indexe nem egyezik az adatéval ({t}).")
-        cols[t] = np.sign(s.astype(float)).fillna(0.0)
+        cols[t] = s.astype(float).clip(-1.0, 1.0).fillna(0.0)
     return pd.DataFrame(cols, index=next(iter(data.values())).index)
 
 
@@ -157,6 +158,7 @@ def run_backtest(data: pd.DataFrame | dict[str, pd.DataFrame], strategy: Strateg
 
     O, H, L, C = (np.column_stack([data[t][c].to_numpy(float) for t in tickers]) for c in OHLC)
     TW = tw.to_numpy(float)
+    LVL = sig.abs().to_numpy(float)  # jelszint (pl. 1 -> 0.5 vészféknél): változáskor azonnal igazít
     rb = rebalance_days(index, portfolio.rebalance).to_numpy()
     rate = costs.per_side_rate
     n, k = C.shape
@@ -196,7 +198,8 @@ def run_backtest(data: pd.DataFrame | dict[str, pd.DataFrame], strategy: Strateg
             for a in range(k):
                 tgt = pending[a]
                 new_side = int(np.sign(tgt))
-                if new_side != side[a] or (rb[i] and new_side != 0):
+                level_changed = i >= 2 and LVL[i - 1, a] != LVL[i - 2, a]
+                if new_side != side[a] or (new_side != 0 and (rb[i] or level_changed)):
                     desired = tgt * eq_open / O[i, a]
                     delta = desired - shares[a]
                     if delta != 0.0:

@@ -93,6 +93,7 @@ def sentiment_summary(feat: pd.DataFrame, scored: pd.DataFrame, strategy, now: p
         "news_count": _f(last.get("news_count")),
         "news_baseline": _f(last.get("news_baseline")),
         "reliable": bool(ok.iloc[-1]),
+        "capped": bool(last.get("news_capped", False)),
     }
     out["z_change"] = out["z"] - out["z_prev"]
     out["label"] = sentiment_label(out["z"], rs["sentiment_z_high"], rs["sentiment_z_low"])
@@ -142,7 +143,10 @@ def build_flags(price: dict[str, Any], sent: dict[str, Any], rs: dict[str, Any])
     if sent.get("fresh_label") == "szokatlanul negatív":
         f.append("az éjszakai hírek szokatlanul negatívak")
     if not sent["reliable"]:
-        f.append("kevés vagy hiányos hír, a hangulat most nem megbízható")
+        if sent.get("capped"):
+            f.append("egy napra nagyon sok hír jött, a forrás levághatta, a hangulat most nem megbízható")
+        else:
+            f.append("kevés vagy hiányos hír, a hangulat most nem megbízható")
     if price["vol_level"] == "magas":
         f.append("a napi ármozgások a szokásosnál jóval nagyobbak")
     if price["trend"] == "csökkenő":

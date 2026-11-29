@@ -229,3 +229,11 @@ def test_own_tickers_first_and_marked(tmp_path, monkeypatch):
     assert txt.index("OWN [SAJÁT]") < txt.index("■ AAA")
     page = (tmp_path / "out" / "jelentes_2025-06-30.html").read_text(encoding="utf-8")
     assert "<span class='own'>saját</span>" in page
+
+
+def test_capped_flag_wording():
+    price = {"vol_level": "szokásos", "trend": "emelkedő", "from_high": -0.05,
+             "vol": 0.2, "chg_1d": 0.001}
+    sent = {"label": "a szokásos körül", "fresh_label": "kevés friss hír", "reliable": False,
+            "capped": True}
+    assert "levághatta" in build_flags(price, sent, report_settings({}))[0]

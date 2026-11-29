@@ -181,6 +181,27 @@ hogy a tanuló futások soha nem látják a teszt szakasz adatát.
 
 Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez.
 
+## Hangulat mint vészfék
+
+```bash
+python -m tozsde.backtest.brake                  # VADER és FinBERT, a config tickerei
+python -m tozsde.backtest.brake --models vader   # csak VADER
+```
+
+Windows-on egyszerűbb: dupla katt a `run_brake.cmd`-re (kimenet: `eredmenyek\6_veszfek.txt`).
+
+Az alap a "mindig long" (ugyanazokkal a súly-, stop- és DD-szabályokkal); a hangulat vételt nem
+ad, csak **fékez**: ha a ticker hangulatának z-pontszáma `-brake.brake_z` alá esik (szokatlanul
+negatív hírek), a pozíció a teljes méret `brake.scale`-szerese lesz (0 = lezár, 0.5 = felére),
+és ha a z újra `brake.release_z` fölé megy, visszaáll. Kevés hírű (megbízhatatlan) napon a fék
+állapota nem változik. A t napi jel a t+1 nyitón teljesül, költséggel.
+
+Három összevetés modellenként: (1) teljes időszak alapparaméterekkel; (2) **azonos kitettségű
+long**: mindig long állandó, a fékes változat átlagos méretével. Ha ez ugyanolyan jó, a kisebb
+visszaesés csak a kisebb pozícióból jön, nem a hírekből; (3) walk-forward, ahol a fék küszöbét és
+mértékét (`brake.param_grid`, 3 × 2) csak a tanuló szakaszon választja, Sortino szerint.
+Kimenet: `data_cache/brake_equity.csv`, `brake_per_ticker.csv`, `brake_walkforward_folds_<modell>.csv`.
+
 ## Ütemterv
 
 1. ✅ Alap fájlstruktúra
@@ -188,3 +209,4 @@ Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez
 3. ✅ NLP modul (VADER, FinBERT) + look-ahead tesztek
 4. ✅ Backtest motor (portfólió + kockázatkezelés beillesztve)
 5. ✅ Walk-forward értékelés és riport
+6. ✅ Hangulat mint vészfék (`python -m tozsde.backtest.brake`)

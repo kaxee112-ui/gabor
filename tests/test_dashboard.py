@@ -58,6 +58,15 @@ def test_make_estimates_bands_and_order():
     assert len(est["all"]) == 3
 
 
+def test_make_estimates_picks_strongest_first():
+    vol = 0.01 * math.sqrt(252)
+    rs = [{"ticker": f"T{i}", "vol": vol, "fresh_z": z, "fresh_count": 10}
+          for i, z in enumerate([-0.6, 0.6, -2.0, 2.0, -1.0, 0.2, 1.2])]
+    est = make_estimates(rs, ts("2026-11-29 12:00"), {"top_n": 2})
+    assert [e["ticker"] for e in est["losers"]] == ["T2", "T4"]
+    assert [e["ticker"] for e in est["winners"]] == ["T3", "T6"]   # T5 (z 0,2) nem jel
+
+
 def test_store_keeps_first_estimate(tmp_path):
     st = EstimateStore(tmp_path)
     first = make_estimates(rows(), ts("2026-11-29 12:00"))

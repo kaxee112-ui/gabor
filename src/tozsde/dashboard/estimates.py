@@ -103,10 +103,12 @@ def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
                    settings: dict[str, Any] | None = None) -> dict[str, Any]:
     st = {**DEFAULTS, **(settings or {})}
     items = [e for e in (estimate_one(r, st) for r in rows) if e is not None]
+    # csak ahol van valami jel (hangulat vagy nyitás előtti mozgás)
+    strong = [e for e in items if abs(e["z"]) >= 0.5 or abs(e["pre"]) >= 0.003]
     items.sort(key=lambda e: e["center"])
     n = int(st["top_n"])
-    losers = [e for e in items if e["center"] < 0][:n]
-    winners = [e for e in reversed(items) if e["center"] > 0][:n]
+    losers = [e for e in strong if e["center"] < 0][:n]
+    winners = [e for e in reversed(strong) if e["center"] > 0][:n]
     target = target_session(now)
     zs = [e["z"] for e in items]
     return {

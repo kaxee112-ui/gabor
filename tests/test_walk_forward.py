@@ -118,5 +118,5 @@ def test_cli_runs_offline(monkeypatch, tmp_path, capsys):
     assert cli.main(["--tickers", "X", "--news-start", "2025-08-01"], cfg) == 0
     out = capsys.readouterr().out
     assert "Összefűzött out-of-sample" in out and "Sharpe" in out
-    assert (tmp_path / "walkforward_folds.csv").exists()
+    assert (tmp_path / "walkforward_folds_fake.csv").exists()
     assert "NaN" not in out

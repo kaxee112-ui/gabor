@@ -44,6 +44,11 @@ ROWS = [  # (kulcs, magyar név, formátum)
 ]
 
 
+def model_tag(model_name: str) -> str:
+    """Rövid fájlnév-rész a modellnévből, pl. 'finbert:ProsusAI/finbert:len256' -> 'finbert'."""
+    return "".join(c if c.isalnum() else "_" for c in model_name.split(":")[0]) or "model"
+
+
 def _fmt(v, kind: str) -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return "-"
@@ -94,10 +99,11 @@ def main(argv: list[str] | None = None, cfg: dict | None = None) -> int:
     out_dir = out_dir if out_dir.is_absolute() else PROJECT_ROOT / out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     eq = pd.DataFrame({n: r.equity for n, r in res.items()})
-    eq.to_csv(out_dir / "backtest_equity.csv")
-    main_res.trades.to_csv(out_dir / "backtest_trades.csv", index=False)
-    print(f"\nTőkegörbe: {out_dir / 'backtest_equity.csv'}")
-    print(f"Kötések:   {out_dir / 'backtest_trades.csv'}")
+    tag = model_tag(model.name)  # modellenként külön fájl, hogy ne írják felül egymást
+    eq.to_csv(out_dir / f"backtest_equity_{tag}.csv")
+    main_res.trades.to_csv(out_dir / f"backtest_trades_{tag}.csv", index=False)
+    print(f"\nTőkegörbe: {out_dir / f'backtest_equity_{tag}.csv'}")
+    print(f"Kötések:   {out_dir / f'backtest_trades_{tag}.csv'}")
 
     print("\nA legutóbbi jelzés (a következő nyitóra; döntéstámogatás, nem utasítás):")
     for t, df in data.items():

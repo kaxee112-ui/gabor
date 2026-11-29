@@ -222,7 +222,7 @@ def test_cli_runs_offline(monkeypatch, tmp_path, capsys):
     assert cli.main(["--tickers", "X", "--news-start", "2025-08-01"], cfg) == 0
     out = capsys.readouterr().out
     assert "Sharpe" in out and "Mindig long" in out
-    assert (tmp_path / "backtest_trades.csv").exists()
+    assert (tmp_path / "backtest_trades_fake.csv").exists()
 
 
 def test_win_rate_counts_open_winning_trade():

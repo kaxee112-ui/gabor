@@ -34,6 +34,37 @@ FINANCE_LEXICON: dict[str, float] = {
 }
 
 
+LEXICON_MEMBER = "vader_lexicon/vader_lexicon.txt"
+
+
+def _analyzer_from_zip(text: str):
+    """Analizátor a szótár szövegéből, az nltk.data.load megkerülésével."""
+    from nltk.sentiment.vader import SentimentIntensityAnalyzer, VaderConstants
+    sia = SentimentIntensityAnalyzer.__new__(SentimentIntensityAnalyzer)
+    sia.lexicon_file = text
+    sia.lexicon = sia.make_lex_dict()
+    sia.constants = VaderConstants()
+    return sia
+
+
+def _local_lexicon() -> str | None:
+    """A letöltött vader_lexicon.zip tartalma közvetlenül a zip-ből (vagy None).
+
+    Az NLTK 3.10.4 Windowson új biztonsági ellenőrzés miatt a meglévő zip-et
+    sem tölti be ("Resource entry ... not found"), ezért ezt magunk olvassuk.
+    """
+    import zipfile
+    from pathlib import Path
+
+    import nltk
+    for d in nltk.data.path:
+        z = Path(d) / "sentiment" / "vader_lexicon.zip"
+        if z.is_file():
+            with zipfile.ZipFile(z) as f:
+                return f.read(LEXICON_MEMBER).decode("utf-8")
+    return None
+
+
 def _analyzer():
     try:
         from nltk.sentiment import SentimentIntensityAnalyzer
@@ -41,13 +72,18 @@ def _analyzer():
         raise ImportError("A VADER-hez az nltk csomag kell: pip install nltk") from e
     try:
         return SentimentIntensityAnalyzer()
-    except LookupError:
+    except Exception:  # noqa: BLE001 - LookupError, vagy az NLTK új útvonal-ellenőrzése
+        pass
+    text = _local_lexicon()
+    if text is None:
         import nltk
-        if not nltk.download("vader_lexicon", quiet=True):
-            raise RuntimeError(
-                "Nem sikerült letölteni a VADER szótárat (vader_lexicon). "
-                "Kell hozzá internet; kézzel: python -m nltk.downloader vader_lexicon")
-        return SentimentIntensityAnalyzer()
+        nltk.download("vader_lexicon", quiet=True)
+        text = _local_lexicon()
+    if text is None:
+        raise RuntimeError(
+            "Nem sikerült betölteni a VADER szótárat (vader_lexicon). "
+            "Kell hozzá internet; kézzel: python -m nltk.downloader vader_lexicon")
+    return _analyzer_from_zip(text)
 
 
 class VaderModel(SentimentModel):

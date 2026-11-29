@@ -182,6 +182,24 @@ def test_cached_model_scores_each_text_once(tmp_path):
     assert m.path.name == "sentiment_fake-v1.pkl"
 
 
+def test_cache_saves_in_chunks_and_resumes(tmp_path):
+    class Flaky(FakeModel):
+        calls = 0
+
+        def score(self, texts):
+            Flaky.calls += 1
+            if Flaky.calls == 2:
+                raise RuntimeError("megszakítva")
+            return super().score(texts)
+    texts = ["good a", "bad b", "good c", "bad d", "good e"]
+    with pytest.raises(RuntimeError):
+        CachedSentimentModel(Flaky(), tmp_path, chunk_size=2).score(texts)
+    fake = FakeModel()
+    out = CachedSentimentModel(fake, tmp_path, chunk_size=2).score(texts)
+    assert out.tolist() == [1.0, -1.0, 1.0, -1.0, 1.0]
+    assert fake.seen == ["good c", "bad d", "good e"]   # az első részlet megmaradt
+
+
 def test_cache_separates_models(tmp_path):
     class Other(FakeModel):
         name = "other-v1"
@@ -204,7 +222,8 @@ def test_finbert_score_is_pos_minus_neg_with_fake_backend():
     m._probs = fake_probs
     s = m.score(["shares up", "", "shares down", "up again"])
     np.testing.assert_allclose(s, [0.6, 0.0, -0.7, 0.6])
-    assert batches == [["shares up", "shares down"], ["up again"]]   # üres szöveg nem megy a modellbe
+    # üres szöveg nem megy a modellbe; hossz szerint rendezve kötegel, a sorrend mégis marad
+    assert batches == [["up again", "shares up"], ["shares down"]]
 
 
 def test_finbert_missing_dependency_message(monkeypatch):

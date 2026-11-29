@@ -10,6 +10,8 @@ helyben készült fájlt tegyél oda.
 from __future__ import annotations
 
 import hashlib
+import logging
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -18,10 +20,15 @@ import pandas as pd
 
 from .base import SentimentModel
 
+log = logging.getLogger(__name__)
+
 
 class CachedSentimentModel(SentimentModel):
-    def __init__(self, model: SentimentModel, cache_dir: str | Path):
+    def __init__(self, model: SentimentModel, cache_dir: str | Path, chunk_size: int = 1000):
         self.model = model
+        # Lassú modellnél (FinBERT, CPU) részletekben pontoz és ment: megszakítás
+        # után a már kész pontszámok megmaradnak, és látszik a haladás.
+        self.chunk_size = max(1, int(chunk_size))
         self.name = model.name
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in model.name)
         self.path = Path(cache_dir) / f"sentiment_{safe}.pkl"
@@ -51,7 +58,17 @@ class CachedSentimentModel(SentimentModel):
         self.misses += len(missing)
         self.hits += len(keys) - sum(1 for k in keys if k in missing)
         if missing:
-            new = self.model.score(list(missing.values()))
-            store.update({k: float(v) for k, v in zip(missing, new)})
-            self._save()
+            items = list(missing.items())
+            t0 = time.perf_counter()
+            for i in range(0, len(items), self.chunk_size):
+                part = items[i:i + self.chunk_size]
+                new = self.model.score([t for _, t in part])
+                store.update({k: float(v) for (k, _), v in zip(part, new)})
+                self._save()
+                done = i + len(part)
+                if len(items) > self.chunk_size:
+                    secs = time.perf_counter() - t0
+                    left = secs / done * (len(items) - done)
+                    log.info("%s: %d / %d új hír pontozva (%.0f mp, még kb. %.0f perc)",
+                             self.name, done, len(items), secs, left / 60)
         return np.array([store[k] for k in keys], dtype=float)

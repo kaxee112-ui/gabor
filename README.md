@@ -80,6 +80,19 @@ pip install -e ".[finbert]"             # egyszer, ha FinBERT-et is szeretnél (
 python -m tozsde.nlp --model finbert    # pontosabb, CPU-n lassabb; első futáskor letölti a modellt
 ```
 
+FinBERT telepítése Windowson, csak CPU-s torch-csal (kisebb, nem kell videokártya):
+
+```bash
+.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python.exe -m pip install -e ".[finbert]"
+```
+
+* Az első FinBERT-futás minden hírt pontoz (kb. 1 év, 2 ticker, ~40 ezer hír: CPU-n
+  akár fél-egy óra). 1000 hírenként ment és kiírja, mennyi van még hátra; megszakítás
+  után onnan folytatja. A következő futások már a cache-ből olvasnak.
+* Összevetés: `python -m tozsde.backtest --model finbert` és
+  `python -m tozsde.validation --model finbert`, ugyanazokkal a szabályokkal, mint VADER-rel.
+
 Tickerenként a `data_cache/sentiment_daily_<TICKER>_<modell>.csv` fájlba írja a napi táblát,
 és kiírja az utolsó napokat. Oszlopok:
 

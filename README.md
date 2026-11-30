@@ -198,7 +198,7 @@ python -m tozsde.report            # a config összes részvényére, VADER-rel
 python -m tozsde.report --open     # utána megnyitja a böngészőben
 ```
 
-Windows-on elég duplán kattintani a `napi_jelentes.cmd` fájlra. A kimenet a
+A kereskedőpult (`felulet.cmd`) indításkor ezt is elkészíti, a „Napi jelentés” gomb nyitja meg. A kimenet a
 `jelentesek/jelentes_<dátum>.html` (és `.txt`). Részvényenként:
 
 * **Hírhangulat** a legutolsó kereskedési napon: a részvény saját elmúlt 60 napjához

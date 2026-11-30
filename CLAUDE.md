@@ -8,13 +8,13 @@ A tulajdonos nem fejlesztő, magyarul kommunikálunk; minden szöveg a felülete
 - `data/`: yfinance ár, Finnhub hírek (`finnhub.py`), növekményes hírtár (`news_store.py`), pickle cache (`data_cache/`).
 - `nlp/`: VADER pontozás (+ pénzügyi szótár), napi illesztés `merge_asof`-fal (`align.py`), hírminőség (`quality.py`).
 - `backtest/`: motor (t napi jel → t+1 nyitó), stratégiák, vészfék (`brake.py`). `validation/`: walk-forward.
-- `report/`: napi jelentés (`python -m tozsde.report`). `dashboard/`: kereskedőpult, 127.0.0.1:8765, csak stdlib szerver + `static/index.html`.
+- `report/`: napi jelentés (`python -m tozsde.report`). `dashboard/`: kereskedőpult, 127.0.0.1:8765, csak stdlib szerver + `static/index.html`, ikon: `static/ikon.ico`.
 - Minden paraméter: `config/settings.yaml`. Saját részvények: `data.own_tickers` („saját” címke).
 
 ## Futtatás
 - Tesztek: `pytest` (hálózat nélkül futnak). Felhőben az NLTK letöltéshez `NLTK_ALLOW_PROXIED_URLOPEN=1` kell.
 - A felhőből a Yahoo és a Hugging Face nem érhető el: élő futás csak a tulajdonos Windows gépén.
-- Indítók a gépen (dupla kattintás): `felulet.cmd`, `napi_jelentes.cmd`, `run_multi.cmd`, `run_brake.cmd`.
+- Indítók a gépen (dupla kattintás): `felulet.cmd` (a napi jelentés is innen nyílik), `run_multi.cmd`, `run_brake.cmd`.
   A `.cmd` fájlok CRLF sorvégűek (`.gitattributes`).
 - Windowson a pip csak így megy: `.venv\Scripts\python.exe -m pip ...`
 

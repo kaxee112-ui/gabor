@@ -5,6 +5,7 @@ Végpontok:
     /                      a felület (static/index.html)
     /api/overview          esők / emelkedők, becslés a valósággal, találati arány
     /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1D 1W 1M 6M 1Y)
+    /jelentes              a legutóbbi napi jelentés (a becsléssel együtt készül)
 """
 from __future__ import annotations
 
@@ -67,8 +68,9 @@ class Dashboard:
 
     def _build(self, now: pd.Timestamp) -> None:
         try:
-            from ..report.__main__ import collect_reports
-            reports, *_ = collect_reports(self.cfg, self.tickers, now)
+            from ..report.__main__ import collect_reports, write_report
+            reports, model, strategy, news_name = collect_reports(self.cfg, self.tickers, now)
+            write_report(self.cfg, reports, model, strategy, news_name, now)
             pre = {}
             try:
                 pre = live.premarket(live.fetch_intraday(self.tickers, prepost=True), now)
@@ -164,6 +166,16 @@ def make_handler(app: Dashboard):
             try:
                 if u.path in ("/", "/index.html"):
                     self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+                elif u.path == "/favicon.ico":
+                    self._send(200, (STATIC / "ikon.ico").read_bytes(), "image/x-icon")
+                elif u.path == "/jelentes":
+                    out = (app.cfg.get("report") or {}).get("out_dir", "jelentesek")
+                    files = sorted((PROJECT_ROOT / out).glob("jelentes_*.html"))
+                    if files:
+                        self._send(200, files[-1].read_bytes(), "text/html; charset=utf-8")
+                    else:
+                        self._send(200, "<p>A napi jelentés még készül (pár perc), frissítsd az oldalt.</p>"
+                                   .encode("utf-8"), "text/html; charset=utf-8")
                 elif u.path == "/api/overview":
                     self._json(app.overview())
                 elif u.path == "/api/chart":

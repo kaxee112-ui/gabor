@@ -161,6 +161,15 @@ report:
   low_vol_ratio: 0.75
   drawdown_warn: 0.20    # ennyivel az egyéves csúcs alatt: figyelmeztetés
   local_timezone: "Europe/Budapest"
+  # Kitörés-gyanú („kitörés?” címke): szűk ársáv (Bollinger-szélesség az elmúlt
+  # squeeze_lookback nap alsó squeeze_pct részében) ÉS az ár legfeljebb near_high-val
+  # a 20 napos csúcs alatt. A forgalom csak megerősítés. Próba: python -m tozsde.backtest.breakout
+  breakout:
+    window: 20
+    squeeze_lookback: 126
+    squeeze_pct: 0.2
+    near_high: 0.03
+    volume_mult: 1.5
   # A jelentés tetején mindig megjelenő, őszinte összefoglaló (frissítsd, ha új backtest fut).
   backtest_note:
     - "A backtest (49 részvény, kb. 1 év hír, költségekkel) szerint a hírhangulat önmagában nem adott kereskedési előnyt: hangulat +0,7%, a mindig tartott portfólió +9,2%. Walk-forward: hangulat -0,2%, mindig long +3,0%."

@@ -39,6 +39,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:#18212d}
 tr.ownrow td:first-child{box-shadow:inset 3px 0 0 var(--own)}
 .own{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--ownbg);color:var(--own);border-radius:4px;padding:1px 5px;margin-left:6px}
 .new{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:0 4px;margin-left:6px}
+.brk{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--up);color:var(--up);border-radius:4px;padding:0 4px;margin-left:6px}
 .estbadge{font-size:10px;border:1px solid var(--own);color:var(--own);border-radius:3px;padding:0 4px;margin-left:6px;letter-spacing:.06em}
 .warn{background:#2a220e;color:#f3d68a;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-top:10px}
 .gauge{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
@@ -90,17 +91,18 @@ svg{display:block;width:100%;height:auto}
     <section class="box"><h3>Várható vesztesek<span class="estbadge">BECSLÉS</span></h3><div class="small" id="estinfo1"></div><div class="tscroll" id="elosers"></div></section>
     <section class="box"><h3>Várható nyertesek<span class="estbadge">BECSLÉS</span></h3><div class="small" id="estinfo2"></div><div class="tscroll" id="ewinners"></div></section>
   </div>
+  <section class="box" style="margin-top:10px"><h3>Kitörés-gyanús részvények<span class="estbadge">FIGYELMEZTETÉS</span></h3><div class="small">Szűk ársáv az elmúlt fél évhez képest, és az ár a 20 napos csúcs közelében (a legutolsó zárásig). Gyakran hamis jelzés, a nagy mozgás iránya sem biztos. A próba (80 részvény, 2018 óta, költségekkel) szerint a jelölés után 10 nappal átlagosan nem volt jobb a hozam, mint egy véletlen napon (+0,2% vs +0,6%).</div><div class="tscroll" id="brk"></div></section>
   <div class="warn"><b>Tájékoztató becslés, nem megbízható előrejelzés.</b> A korábbi tesztek szerint a hírekből nem jött ki kimutatható előny. Ez nem vételi vagy eladási jelzés. Az árak ingyenes forrásból jönnek, kb. 15 perc késéssel.</div>
 </div>
 
 <script>
 const TF=[["1m","1 nap, 1 perc"],["1D","1 nap, 5 perc"],["1W","1 hét"],["1M","1 hónap"],["6M","6 hónap"],["1Y","1 év"]];
 const day=()=>S.tf==="1m"||S.tf==="1D";
-let S={t:"SPX",tf:"1D",own:new Set(),fresh:new Set(),stop:0.05,ov:null};
+let S={t:"SPX",tf:"1D",own:new Set(),fresh:new Set(),brk:new Set(),stop:0.05,ov:null};
 const fmt=(x,d=2)=>x==null?"–":x.toLocaleString("hu-HU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(x,d=1)=>x==null?"–":(x>0?"+":x<0?"−":"")+fmt(Math.abs(x*100),d)+"%";
 const cls=x=>x>0?"up":x<0?"down":"";
-const tag=t=>(S.own.has(t)?'<span class="own">saját</span>':"")+(S.fresh.has(t)?'<span class="new">friss</span>':"");
+const tag=t=>(S.own.has(t)?'<span class="own">saját</span>':"")+(S.fresh.has(t)?'<span class="new">friss</span>':"")+(S.brk.has(t)?'<span class="brk">kitörés?</span>':"");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function j(u){const r=await fetch(u);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
 
@@ -152,7 +154,7 @@ function estTable(list){if(!list||!list.length)return '<div class="empty">Nincs 
    return `<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0" title="${esc(r.reason)}"><td><b>${r.ticker}</b>${tag(r.ticker)}<div class="small">${esc(r.reason)}</div></td><td class="r num">${pct(r.lo)} … ${pct(r.hi)}</td><td class="r num ${cls(r.actual)}">${pct(r.actual)}</td><td class="r num">${dev}</td></tr>`}).join("")}</table>`}
 
 function render(o){
-  S.own=new Set(o.own||[]);S.fresh=new Set(o.new||[]);S.stop=o.stop_pct||0.05;
+  S.own=new Set(o.own||[]);S.fresh=new Set(o.new||[]);S.brk=new Set(((o.estimate||{}).breakout||[]).map(b=>b.ticker));S.stop=o.stop_pct||0.05;
   const ms=document.getElementById("mstate");ms.textContent="Tőzsde: "+o.market;ms.className="pill"+(o.market==="nyitva"?" open":o.market==="nyitás előtt"?" pre":"");
   document.getElementById("clock").textContent="Frissítve: "+o.now_local+" (Budapest)";
   const mv=o.movers||{};const cur=mv.current||{};
@@ -165,7 +167,8 @@ function render(o){
   const add=l=>(l||[]).map(r=>({...r,now:cur[r.ticker]?cur[r.ticker].chg:null}));
   document.getElementById("fallers").innerHTML=moveTable(add(mv.fallers)).replace("<table>",'<table><tr><th>Részvény</th><th class="r">Ár</th><th class="r">Nyitás után</th><th class="r">Most</th></tr>');
   document.getElementById("risers").innerHTML=moveTable(add(mv.risers)).replace("<table>",'<table><tr><th>Részvény</th><th class="r">Ár</th><th class="r">Nyitás után</th><th class="r">Most</th></tr>');
-  const e=o.estimate||{};const st=o.status||{};
+  const e=o.estimate||{};const st=o.status||{};const bk=e.breakout||[];
+  document.getElementById("brk").innerHTML=bk.length?`<table>${bk.map(b=>`<tr class="click${S.own.has(b.ticker)?" ownrow":""}" data-t="${b.ticker}" tabindex="0"><td><b>${b.ticker}</b>${tag(b.ticker)}<div class="small">${esc(b.reason)}</div></td></tr>`).join("")}</table>`:'<div class="empty">Most egyik részvénynél sem áll fenn (vagy a becslés még készül).</div>';
   let info=`Célnap: ${e.target_date||"–"}`;
   if(e.created_at){const c=new Date(e.created_at);info+=` · mentve: ${c.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(e.before_open?" (nyitás előtt)":" (nyitás után, a találati arányba nem számít)")}
   if(st.state==="készül")info+=" · "+st.message; if(st.state==="hiba")info+=" · "+st.message;

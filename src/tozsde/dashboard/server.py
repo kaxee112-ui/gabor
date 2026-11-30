@@ -89,6 +89,7 @@ class Dashboard:
                 lw = {}
             est = make_estimates(rows, pd.Timestamp.now(tz=NY), {**st, **lw})
             est["learned"] = lw
+            est["breakout"] = [{"ticker": r.ticker, "reason": r.breakout} for r in reports if r.breakout]
             self.store.save_first(_clean(est))
             self.status = {"state": "kész", "message": ""}
         except Exception as e:  # noqa: BLE001
@@ -130,7 +131,7 @@ class Dashboard:
             out["estimate"] = {"target_date": day, "created_at": est.get("created_at"),
                                "before_open": est.get("before_open"),
                                "summary": est.get("summary"), "no_signal": est.get("no_signal", []),
-                               "learned": est.get("learned"),
+                               "learned": est.get("learned"), "breakout": est.get("breakout", []),
                                "losers": compare({"losers": est.get("losers", [])}, actual),
                                "winners": compare({"winners": est.get("winners", [])}, actual)}
         else:

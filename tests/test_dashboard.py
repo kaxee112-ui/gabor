@@ -46,7 +46,7 @@ def rows():
         {"ticker": "AAA", "own": False, "vol": vol, "fresh_z": -2.0, "fresh_count": 12, "pre": -0.01},
         {"ticker": "BBB", "own": True, "vol": vol, "fresh_z": 1.5, "fresh_count": 8, "pre": None},
         {"ticker": "CCC", "own": False, "vol": vol, "fresh_z": float("nan"), "z": 0.0, "fresh_count": 0},
-        {"ticker": "DDD", "own": False, "vol": float("nan"), "fresh_z": 3.0},   # nincs volatilitás: kimarad
+        {"ticker": "DDD", "own": False, "vol": float("nan"), "fresh_z": 3.0},   # nincs volatilitás: nincs jelzés
     ]
 
 
@@ -60,9 +60,9 @@ def test_make_estimates_bands_and_order():
     assert a["center"] == pytest.approx(-0.015, abs=1e-4)
     assert a["lo"] == pytest.approx(-0.020, abs=1e-4) and a["hi"] == pytest.approx(-0.010, abs=1e-4)
     assert a["reason"].startswith("Mellette: friss hírek negatív") and "nyitás előtt" in a["reason"]
-    assert est["no_signal"] == ["CCC"]
+    assert est["no_signal"] == ["CCC", "DDD"]
     assert est["winners"][0]["own"] is True
-    assert len(est["all"]) == 3
+    assert len(est["all"]) == 4
 
 
 def test_make_estimates_picks_strongest_first():

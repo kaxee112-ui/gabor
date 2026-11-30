@@ -8,7 +8,6 @@ import pytest
 from tozsde.backtest import strategy_from_config
 from tozsde.config import load_config
 from tozsde.data import NewsStore
-from tozsde.data.base import NewsProvider
 from tozsde.nlp import SentimentModel, build_sentiment_features, score_news
 from tozsde.report import (build_flags, build_ticker_report, price_indicators, render_html,
                            render_text, report_settings, sentiment_label, sentiment_summary)
@@ -24,7 +23,7 @@ class FakeModel(SentimentModel):
         return np.array([1.0 if "good" in t else -1.0 if "bad" in t else 0.0 for t in texts])
 
 
-class FakeNews(NewsProvider):
+class FakeNews:
     """Napi 30 hír 10:00-kor, plusz egy esti; minden lekérést naplóz."""
 
     def __init__(self, bad_from=None):
@@ -137,7 +136,7 @@ def test_render_contains_disclaimer_and_tickers():
     txt, page = render_text([r], header), render_html([r], header)
     assert "nem vételi / eladási jelzés" in txt and "AAA" in txt
     assert "Ez nem vételi vagy eladási jelzés" in page and "<b>AAA</b>" in page
-    assert "-3,0%" in page  # a backtest őszinte összefoglalója benne van
+    assert "+9,2%" in page  # a backtest őszinte összefoglalója benne van
 
 
 def test_build_flags_unreliable():

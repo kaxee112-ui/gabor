@@ -10,9 +10,8 @@ import numpy as np
 class SentimentModel(ABC):
     """Szövegekhez [-1, 1] közötti hangulatpontszámot rendel.
 
-    Implementációk: VaderModel (gyors, szótáralapú, vader.py),
-    FinBertModel (pénzügyi szövegre tanított transzformer, lassabb, finbert.py).
-    Bármelyik becsomagolható CachedSentimentModel-be (cache.py), hogy egy
+    Implementáció: VaderModel (szótáralapú, vader.py). A tesztek saját
+    álmodellt használnak. Becsomagolható CachedSentimentModel-be (cache.py), hogy egy
     szöveget csak egyszer kelljen pontozni.
     """
 

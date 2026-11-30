@@ -2,7 +2,6 @@
 
     python -m tozsde.backtest                  # config tickerei és beállításai
     python -m tozsde.backtest --tickers AAPL   # csak egy ticker
-    python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
 
 Több tickernél tickerenkénti bontást is ad (minden ticker külön, ugyanazokkal a
 szabályokkal): így látszik, hány részvényen verte a jel a "mindig long"-ot.
@@ -48,7 +47,7 @@ ROWS = [  # (kulcs, magyar név, formátum)
 
 
 def model_tag(model_name: str) -> str:
-    """Rövid fájlnév-rész a modellnévből, pl. 'finbert:ProsusAI/finbert:len256' -> 'finbert'."""
+    """Rövid fájlnév-rész a modellnévből, pl. 'vader:...' -> 'vader'."""
     return "".join(c if c.isalnum() else "_" for c in model_name.split(":")[0]) or "model"
 
 

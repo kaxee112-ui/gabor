@@ -1,19 +1,14 @@
-"""Adatgyűjtő modul tesztjei. Hálózat nélkül futnak: a yfinance-t és az
-Alpha Vantage-et lecseréljük mintaadatra."""
-import json
+"""Adatgyűjtő modul tesztjei. Hálózat nélkül futnak: a yfinance-t
+lecseréljük mintaadatra."""
 import os
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from tozsde.config import get_secret
-from tozsde.data import (NEWS_COLUMNS, PRICE_COLUMNS, AlphaVantageError,
-                         AlphaVantageNewsProvider, DataCache, RateLimitError,
-                         YFinancePriceProvider)
+from tozsde.data import PRICE_COLUMNS, DataCache, YFinancePriceProvider
 from tozsde.data.cache import is_closed_period
 
-FIXTURES = Path(__file__).parent / "fixtures"
 NY = "America/New_York"
 
 
@@ -86,113 +81,6 @@ def test_empty_price_raises():
     p = YFinancePriceProvider(history_fn=FakeHistory(pd.DataFrame()))
     with pytest.raises(ValueError):
         p.get_prices("XXXX", "2024-01-01", "2024-01-31")
-
-
-# ----------------------------------------------------------- Alpha Vantage --
-class FakeResp:
-    def __init__(self, payload):
-        self.payload = payload
-
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return self.payload
-
-
-class FakeSession:
-    def __init__(self, *payloads):
-        self.payloads, self.calls = list(payloads), []
-
-    def get(self, url, params, timeout):
-        self.calls.append(dict(params))
-        return FakeResp(self.payloads.pop(0))
-
-
-def _sample():
-    return json.loads((FIXTURES / "av_news_sample.json").read_text(encoding="utf-8"))
-
-
-def _av(session, **kw):
-    return AlphaVantageNewsProvider(api_key="TEST", session=session, request_pause=0, **kw)
-
-
-def test_news_parsing_columns_order_and_timezone():
-    df = _av(FakeSession(_sample())).get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert list(df.columns[:len(NEWS_COLUMNS)]) == NEWS_COLUMNS
-    assert str(df["published_at"].dt.tz) == NY
-    assert df["published_at"].is_monotonic_increasing
-    assert df["url"].is_unique                       # duplikátum kiszűrve
-    assert df["published_at"].iloc[0] == pd.Timestamp("2024-01-15 08:00", tz=NY)
-
-
-def test_news_source_timezone_is_respected():
-    df = _av(FakeSession(_sample()), source_timezone="UTC").get_news("AAPL", "2024-01-15", "2024-01-15")
-    # 14:30 UTC = 09:30 New York
-    assert pd.Timestamp("2024-01-15 09:30", tz=NY) in set(df["published_at"])
-
-
-def test_min_relevance_filter():
-    df = _av(FakeSession(_sample()), min_relevance=0.1).get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert "https://example.com/a2" not in set(df["url"])
-    assert len(df) == 2
-
-
-def test_request_params_and_time_window():
-    s = FakeSession(_sample())
-    _av(s).get_news("AAPL", "2024-01-15", "2024-01-15")
-    q = s.calls[0]
-    assert q["function"] == "NEWS_SENTIMENT" and q["tickers"] == "AAPL"
-    assert q["time_from"] == "20240115T0000" and q["time_to"] == "20240115T2359"
-    assert q["sort"] == "EARLIEST"
-
-
-@pytest.mark.parametrize("payload, exc", [
-    ({"Information": "We have detected your API key ... 25 requests per day."}, RateLimitError),
-    ({"Note": "Thank you for using Alpha Vantage! Our standard API rate limit is ..."}, RateLimitError),
-    ({"Error Message": "Invalid API call."}, AlphaVantageError),
-])
-def test_error_payloads_raise_and_are_not_cached(tmp_path, payload, exc):
-    cache = DataCache(tmp_path)
-    with pytest.raises(exc):
-        _av(FakeSession(payload), cache=cache).get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert not list(tmp_path.glob("*.pkl"))
-
-
-def test_news_cache_saves_quota(tmp_path):
-    s = FakeSession(_sample())
-    p = _av(s, cache=DataCache(tmp_path))
-    a = p.get_news("AAPL", "2024-01-15", "2024-01-15")
-    b = p.get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert len(s.calls) == 1 and p.requests_made == 1
-    pd.testing.assert_frame_equal(a, b)
-
-
-def test_pagination_stops_on_short_page():
-    page1 = _sample()
-    page2 = {"feed": [dict(page1["feed"][0], url="https://example.com/late",
-                           time_published="20240115T190000")]}
-    s = FakeSession(page1, page2)
-    df = _av(s, limit=4).get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert len(s.calls) == 2
-    assert s.calls[1]["time_from"] == "20240115T0800"  # utolsó elem ideje (EARLIEST sorrend)
-    assert "https://example.com/late" in set(df["url"])
-
-
-def test_api_key_never_in_cache_key():
-    k = DataCache.make_key("news_av", ticker="AAPL", start="2024-01-01")
-    assert "TEST" not in k
-
-
-def test_missing_api_key_raises(monkeypatch):
-    monkeypatch.setattr("tozsde.data.alphavantage.get_secret", lambda name: None)
-    with pytest.raises(AlphaVantageError, match="ALPHAVANTAGE_API_KEY"):
-        AlphaVantageNewsProvider(session=FakeSession()).get_news("AAPL", "2024-01-15")
-
-
-def test_empty_feed_gives_empty_frame():
-    df = _av(FakeSession({"items": "0", "feed": []})).get_news("AAPL", "2024-01-15", "2024-01-15")
-    assert df.empty and str(df["published_at"].dt.tz) == NY
 
 
 # -------------------------------------------------------------- config/env --

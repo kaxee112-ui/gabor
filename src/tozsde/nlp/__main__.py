@@ -1,7 +1,6 @@
 """Hír-hangulat számítása parancssorból (a letöltött / cache-elt adatokból).
 
     python -m tozsde.nlp                   # config tickerei, config modellje (alap: VADER)
-    python -m tozsde.nlp --model finbert   # FinBERT (pip install -e ".[finbert]" kell)
     python -m tozsde.nlp --tickers AAPL --show 15
 
 Tickerenként a data_cache/sentiment_daily_<TICKER>_<modell>.csv fájlba írja a

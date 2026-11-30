@@ -12,6 +12,8 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from .estimates import is_trading_day
+
 NY = "America/New_York"
 INDEX_SYMBOL = {"SPX": "^GSPC"}
 
@@ -45,9 +47,9 @@ CACHE = TTLCache()
 
 
 def market_state(now: pd.Timestamp) -> str:
-    """"nyitva" | "nyitás előtt" | "zárva" (NY idő, ünnepnapokat nem ismer)."""
+    """"nyitva" | "nyitás előtt" | "zárva" (NY idő)."""
     n = now.tz_convert(NY)
-    if n.weekday() >= 5:
+    if not is_trading_day(n):
         return "zárva"
     t = n.hour * 60 + n.minute
     if t < 9 * 60 + 30:

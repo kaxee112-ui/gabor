@@ -22,7 +22,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from .base import PRICE_COLUMNS, PriceProvider
+from .base import PRICE_COLUMNS
 from .cache import DataCache, is_closed_period
 
 log = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ def _yf_history(ticker: str, start: str, end: str | None, interval: str) -> pd.D
                                      auto_adjust=False, actions=False)
 
 
-class YFinancePriceProvider(PriceProvider):
+class YFinancePriceProvider:
     """OHLCV a Yahoo Finance-ről, gyorsítótárral és bar-záró időbélyeggel."""
 
     def __init__(self, timezone: str = "America/New_York",

@@ -6,17 +6,13 @@ import pandas as pd
 import pytest
 
 from tozsde.config import load_config
-from tozsde.data import (AccessDeniedError, AlphaVantageNewsProvider, DataCache,
-                         FinnhubNewsProvider, NEWS_COLUMNS, PremiumEndpointError,
+from tozsde.data import (AccessDeniedError, DataCache, FinnhubNewsProvider, NEWS_COLUMNS,
                          RateLimitError, news_provider_from_config)
 from tozsde.data import __main__ as cli
 from tozsde.data.finnhub import FinnhubAccessError, FinnhubRateLimitError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NY = "America/New_York"
-PREMIUM_MSG = {"Information": "Thank you for using Alpha Vantage! This is a premium endpoint. "
-                              "You may subscribe to any of the premium plans at "
-                              "https://www.alphavantage.co/premium/ to instantly unlock all premium endpoints"}
 
 
 class FakeResp:
@@ -47,21 +43,6 @@ def _fh_sample():
 
 def _fh(session, **kw):
     return FinnhubNewsProvider(api_key="TEST", session=session, request_pause=0, **kw)
-
-
-# ------------------------------------------------------- Alpha Vantage fix --
-def test_av_premium_message_is_not_a_rate_limit():
-    with pytest.raises(PremiumEndpointError) as ei:
-        AlphaVantageNewsProvider.check_payload(PREMIUM_MSG)
-    assert isinstance(ei.value, AccessDeniedError)
-    assert not isinstance(ei.value, RateLimitError)
-
-
-def test_av_daily_quota_is_rate_limit():
-    msg = {"Information": "We have detected your API key as X and our standard API "
-                          "rate limit is 25 requests per day."}
-    with pytest.raises(RateLimitError):
-        AlphaVantageNewsProvider.check_payload(msg)
 
 
 # ------------------------------------------------------------------ Finnhub --
@@ -133,7 +114,6 @@ def test_finnhub_missing_key(monkeypatch):
 def test_default_provider_is_finnhub():
     cfg = load_config()
     assert isinstance(news_provider_from_config(cfg), FinnhubNewsProvider)
-    assert isinstance(news_provider_from_config(cfg, "alphavantage"), AlphaVantageNewsProvider)
     with pytest.raises(ValueError):
         news_provider_from_config(cfg, "nincs-ilyen")
 
@@ -176,8 +156,8 @@ def test_cli_one_ticker_error_does_not_stop_others(monkeypatch, capsys):
     assert code == 1 and "1 hiba" in capsys.readouterr().out
 
 
-def test_cli_premium_error_skips_rest_of_source(monkeypatch, capsys):
-    news = StubNews({"AAPL": PremiumEndpointError("prémium")})
+def test_cli_access_error_skips_rest_of_source(monkeypatch, capsys):
+    news = StubNews({"AAPL": FinnhubAccessError("érvénytelen kulcs")})
     code = _run_cli(monkeypatch, news)
     assert news.calls == ["AAPL"]           # a többire ugyanez jönne, nem égetjük a kvótát
     out = capsys.readouterr().out

@@ -1,8 +1,8 @@
 """Egyszerű, fájl alapú gyorsítótár a letöltött adatokhoz (data_cache/).
 
-Miért kell: az ingyenes Alpha Vantage csomag kb. napi 25 lekérést enged, és a
-yfinance-t sem illik feleslegesen terhelni. A gyorsítótár kulcsa a lekérés
-összes paraméteréből képzett hash, így más időszak / intervallum külön fájl.
+Miért kell: a Finnhub percenként 60 lekérést enged, és a yfinance-t sem illik
+feleslegesen terhelni. A gyorsítótár kulcsa a lekérés összes paraméteréből
+képzett hash, így más időszak / intervallum külön fájl.
 
 Formátum: pickle (megőrzi a tz-aware indexet és a dtype-okat, nincs extra
 függőség). Csak saját, helyben letöltött adatot tárolunk benne; idegen

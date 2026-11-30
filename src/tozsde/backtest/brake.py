@@ -1,7 +1,6 @@
 """A hír-hangulat mint VÉSZFÉK: mérsékli-e a visszaeséseket a "mindig long"-hoz képest?
 
-    python -m tozsde.backtest.brake                     # VADER és FinBERT, a config tickerei
-    python -m tozsde.backtest.brake --models vader      # csak VADER
+    python -m tozsde.backtest.brake                     # VADER, a config tickerei
     python -m tozsde.backtest.brake --tickers AAPL MSFT
 
 Az alap a "mindig long" (ugyanazokkal a súly-, stop- és DD-vészfék szabályokkal).
@@ -36,7 +35,7 @@ from .factory import backtest_kwargs_from_config, brake_from_config
 from .pipeline import load_sentiment_data
 from .strategies import AlwaysLong
 
-LABELS = {"vader": "VADER", "finbert": "FinBERT"}
+LABELS = {"vader": "VADER"}
 
 ROWS = [
     ("total_return", "Teljes hozam (nettó)", "pct"),

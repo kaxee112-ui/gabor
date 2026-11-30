@@ -3,7 +3,6 @@
     python -m tozsde.data                     # árfolyam + hírek a config tickereire
     python -m tozsde.data --no-news           # csak árfolyam
     python -m tozsde.data --tickers AAPL --news-start 2026-06-01
-    python -m tozsde.data --news-provider alphavantage   # csak prémium AV kulccsal
 
 Egy ticker hibája nem állítja le a többit. Kvóta- vagy jogosultsági hibánál
 (ami minden tickerre ugyanígy jönne) az adott forrásból nem kérünk tovább.

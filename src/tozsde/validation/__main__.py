@@ -2,7 +2,6 @@
 
     python -m tozsde.validation                   # config tickerei és beállításai
     python -m tozsde.validation --tickers AAPL
-    python -m tozsde.validation --model finbert
 
 A paramétert minden szakaszban csak a tanuló adaton választja (validation.param_grid),
 és a következő, még nem látott szakaszon méri. Az összefűzött out-of-sample eredményt

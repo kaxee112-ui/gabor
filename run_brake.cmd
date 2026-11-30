@@ -1,6 +1,6 @@
 @echo off
-rem Hangulat mint vészfék: VADER és FinBERT vs. mindig long (teljes időszak + walk-forward).
-rem A letöltött hírek és a FinBERT-pontszámok a cache-ből jönnek (data_cache).
+rem Hangulat mint vészfék: VADER vs. mindig long (teljes időszak + walk-forward).
+rem A letöltött hírek és a pontszámok a cache-ből jönnek (data_cache).
 rem Kimenet: eredmenyek\6_veszfek.txt
 cd /d "%~dp0"
 if not exist eredmenyek mkdir eredmenyek

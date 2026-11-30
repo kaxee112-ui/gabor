@@ -2,7 +2,7 @@
 
 SentimentStrategy: a napi hír-hangulat (sentiment_ewm) a saját közelmúltjához
 képest szokatlanul pozitív -> long. Abszolút küszöb helyett z-pontszám, mert a
-modellek (VADER, FinBERT) és a tickerek "alapszintje" eltér.
+modellek és a tickerek "alapszintje" eltér.
 
 SentimentBrake: mindig long, a hangulat csak vészfék (erősen negatív hírnél
 csökkent vagy zár).

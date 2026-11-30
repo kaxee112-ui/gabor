@@ -32,6 +32,11 @@ def test_market_state():
     assert market_state(ts("2026-11-30 09:30")) == "nyitva"
     assert market_state(ts("2026-11-30 16:00")) == "zárva"
     assert market_state(ts("2026-11-29 12:00")) == "zárva"
+    assert market_state(ts("2026-12-25 10:00")) == "zárva"   # karácsony
+
+
+def test_target_session_skips_holiday():
+    assert f"{target_session(ts('2026-12-24 17:00')):%Y-%m-%d}" == "2026-12-28"
 
 
 def rows():

@@ -81,12 +81,10 @@ def session_open(day: pd.Timestamp) -> pd.Timestamp:
     return day.tz_convert(NY).normalize() + pd.Timedelta(OPEN_TIME + ":00")
 
 
-def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any] | None:
+def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
     """Egy részvény becslése. row: ticker, own, vol (évesített), fresh_z, z,
     reliable, fresh_count, pre (nyitás előtti változás, tört, lehet NaN), trend."""
     vol_d = _f(row.get("vol")) / math.sqrt(252)
-    if math.isnan(vol_d) or vol_d <= 0:
-        return None
     n = _f(row.get("fresh_count"))
     n = 0 if math.isnan(n) else int(n)
     z = _f(row.get("fresh_z"))
@@ -96,6 +94,10 @@ def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any] | No
     z = 0.0 if math.isnan(z) else max(-st["z_clip"], min(st["z_clip"], z))
     pre = _f(row.get("pre"))
     pre = 0.0 if math.isnan(pre) else pre
+    if math.isnan(vol_d) or vol_d <= 0:  # pl. pár napja forgó új részvény
+        return {"ticker": row["ticker"], "own": bool(row.get("own")), "center": pre, "lo": math.nan,
+                "hi": math.nan, "z": z, "pre": pre, "fresh_count": n, "signal": False,
+                "reason": "Nincs jelzés: kevés árfolyamadat (új részvény)"}
     center = pre + st["sent_weight"] * vol_d * z
     hw = st["band_width"] * vol_d
     # tényezők: (szöveg, irány) +1 = felfelé, -1 = lefelé, 0 = bizonytalanság
@@ -125,7 +127,7 @@ def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any] | No
 def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
                    settings: dict[str, Any] | None = None) -> dict[str, Any]:
     st = {**DEFAULTS, **(settings or {})}
-    items = [e for e in (estimate_one(r, st) for r in rows) if e is not None]
+    items = [estimate_one(r, st) for r in rows]
     items.sort(key=lambda e: e["center"])
     # csak ahol van jel (hangulat vagy nyitás előtti mozgás); a többi "nincs jelzés"
     strong = [e for e in items if e["signal"]]

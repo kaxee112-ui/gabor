@@ -58,3 +58,8 @@ def own_tickers(cfg: dict[str, Any]) -> list[str]:
 def is_own(cfg: dict[str, Any], ticker: str) -> bool:
     """Igaz, ha a ticker Gábor saját részvénye."""
     return ticker.upper() in own_tickers(cfg)
+
+
+def new_tickers(cfg: dict[str, Any]) -> list[str]:
+    """Friss tőzsdei bevezetések (data.new_tickers, "friss" címke)."""
+    return [str(t).upper() for t in cfg.get("data", {}).get("new_tickers") or []]

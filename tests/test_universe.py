@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 
 from tozsde.backtest.pipeline import load_sentiment_data
-from tozsde.config import is_own, load_config, own_tickers
+from tozsde.config import is_own, load_config, new_tickers, own_tickers
 from tozsde.data.finnhub import finnhub_symbol
 from tozsde.nlp import SentimentModel
 
@@ -13,12 +13,14 @@ TZ = "America/New_York"
 def test_ticker_list_and_own_tickers():
     cfg = load_config()
     tickers = cfg["data"]["tickers"]
-    assert len(tickers) == len(set(tickers)) == 51
+    assert len(tickers) == len(set(tickers)) == 100
     own = own_tickers(cfg)
     assert set(own) == {"TSLA", "SPCX", "RBLX", "NVDA"}
     assert set(own) <= set(tickers)  # minden saját részvény benne van a listában
     assert is_own(cfg, "tsla") and not is_own(cfg, "AAPL")
     assert own_tickers({"data": {}}) == []
+    new = new_tickers(cfg)
+    assert len(new) == len(set(new)) == 20 and set(new) <= set(tickers)
 
 
 def test_finnhub_symbol_share_class():

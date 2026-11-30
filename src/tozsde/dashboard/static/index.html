@@ -38,6 +38,7 @@ td.r,th.r{text-align:right}
 tr.click{cursor:pointer} tr.click:hover td{background:#18212d}
 tr.ownrow td:first-child{box-shadow:inset 3px 0 0 var(--own)}
 .own{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--ownbg);color:var(--own);border-radius:4px;padding:1px 5px;margin-left:6px}
+.new{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:0 4px;margin-left:6px}
 .estbadge{font-size:10px;border:1px solid var(--own);color:var(--own);border-radius:3px;padding:0 4px;margin-left:6px;letter-spacing:.06em}
 .warn{background:#2a220e;color:#f3d68a;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-top:10px}
 .gauge{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
@@ -74,8 +75,9 @@ svg{display:block;width:100%;height:auto}
       <div class="gauge">
         <div><span class="small">Hangulat (becslés)</span><b id="gsent">–</b><span class="small" id="gsentl"></span></div>
         <div><span class="small">Friss hírek</span><b id="gnews">–</b><span class="small" id="gnewsl"></span></div>
+        <div><span class="small">Találat, nap</span><b id="ghd">–</b><span class="small" id="ghdl"></span></div>
         <div><span class="small">Találat, hét</span><b id="ghw">–</b><span class="small" id="ghwl"></span></div>
-        <div><span class="small">Találat, hónap</span><b id="ghm">–</b><span class="small" id="ghml"></span></div>
+        <div><span class="small">Találat, összes</span><b id="gha">–</b><span class="small" id="ghal"></span></div>
       </div>
     </section>
     <div class="side">
@@ -93,11 +95,11 @@ svg{display:block;width:100%;height:auto}
 
 <script>
 const TF=[["1D","1 nap"],["1W","1 hét"],["1M","1 hónap"],["6M","6 hónap"],["1Y","1 év"]];
-let S={t:"SPX",tf:"1D",own:new Set(),stop:0.05,ov:null};
+let S={t:"SPX",tf:"1D",own:new Set(),fresh:new Set(),stop:0.05,ov:null};
 const fmt=(x,d=2)=>x==null?"–":x.toLocaleString("hu-HU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(x,d=1)=>x==null?"–":(x>0?"+":x<0?"−":"")+fmt(Math.abs(x*100),d)+"%";
 const cls=x=>x>0?"up":x<0?"down":"";
-const tag=t=>S.own.has(t)?'<span class="own">saját</span>':"";
+const tag=t=>(S.own.has(t)?'<span class="own">saját</span>':"")+(S.fresh.has(t)?'<span class="new">friss</span>':"");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function j(u){const r=await fetch(u);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
 
@@ -149,7 +151,7 @@ function estTable(list){if(!list||!list.length)return '<div class="empty">Nincs 
    return `<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0" title="${esc(r.reason)}"><td><b>${r.ticker}</b>${tag(r.ticker)}<div class="small">${esc(r.reason)}</div></td><td class="r num">${pct(r.lo)} … ${pct(r.hi)}</td><td class="r num ${cls(r.actual)}">${pct(r.actual)}</td><td class="r num">${dev}</td></tr>`}).join("")}</table>`}
 
 function render(o){
-  S.own=new Set(o.own||[]);S.stop=o.stop_pct||0.05;
+  S.own=new Set(o.own||[]);S.fresh=new Set(o.new||[]);S.stop=o.stop_pct||0.05;
   const ms=document.getElementById("mstate");ms.textContent="Tőzsde: "+o.market;ms.className="pill"+(o.market==="nyitva"?" open":o.market==="nyitás előtt"?" pre":"");
   document.getElementById("clock").textContent="Frissítve: "+o.now_local+" (Budapest)";
   const mv=o.movers||{};const cur=mv.current||{};
@@ -176,7 +178,8 @@ function render(o){
   document.getElementById("gnewsl").textContent=sm.tickers?`${sm.tickers} részvényre, a becsléskor`:"";
   const h=o.hit||{};const hr=(id,x)=>{document.getElementById(id).textContent=x&&x.rate!=null?Math.round(x.rate*100)+"%":"–";
     document.getElementById(id+"l").textContent=x&&x.total?`${x.hits}/${x.total}, tévedés ${fmt(x.mean_error*100,1)} pont`:"még nincs lezárt becslés"};
-  hr("ghw",h.week);hr("ghm",h.month);
+  hr("ghd",h.day);hr("ghw",h.week);hr("gha",h.all);
+  if(h.day&&h.day.day)document.getElementById("ghdl").textContent+=` (${h.day.day.slice(5).replace("-",".")}.)`;
 }
 async function loadOverview(){try{S.ov=await j("/api/overview");render(S.ov)}catch(e){document.getElementById("tape").textContent="A szerver nem válaszol. Fut még a fekete ablak? ("+e.message+")"}}
 

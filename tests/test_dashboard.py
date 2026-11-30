@@ -101,6 +101,8 @@ def test_compare_and_hit_rate(tmp_path):
     assert h["total"] == 2 and h["hits"] == 1 and h["rate"] == 0.5
     assert h["mean_error"] == pytest.approx((abs(-0.012 - est["losers"][0]["center"])
                                              + abs(0.03 - est["winners"][0]["center"])) / 2)
+    assert hit_rate(st, daily, ts("2026-11-30 17:00"))["total"] == 2          # összes
+    assert hit_rate(st, daily, ts("2026-11-30 17:00"), last=True)["day"] == "2026-11-30"
 
 
 def test_hit_rate_skips_late_estimate(tmp_path):

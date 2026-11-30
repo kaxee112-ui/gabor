@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 
-from ..config import PROJECT_ROOT, load_config, own_tickers
+from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
 from . import live
 from .estimates import EstimateStore, compare, is_trading_day, hit_rate, make_estimates, session_open, target_session
 
@@ -102,7 +102,7 @@ class Dashboard:
         self.ensure_estimate(now)
         out: dict[str, Any] = {"market": live.market_state(now),
                                "now_local": f"{now.tz_convert(self.local_tz):%Y-%m-%d %H:%M}",
-                               "own": self.own, "status": self.status,
+                               "own": self.own, "new": new_tickers(self.cfg), "status": self.status,
                                "stop_pct": float((self.cfg.get("risk") or {}).get("stop_loss_pct") or 0.05)}
         try:
             mv = live.movers(live.fetch_intraday(self.tickers),
@@ -127,9 +127,10 @@ class Dashboard:
         else:
             out["estimate"] = {"target_date": day, "losers": [], "winners": []}
         try:
-            daily = live.fetch_daily(self.tickers)
-            out["hit"] = {"week": hit_rate(self.store, daily, now, 7),
-                          "month": hit_rate(self.store, daily, now, 30)}
+            daily = live.fetch_daily(self.tickers, "1y")  # az "összes" találati arányhoz
+            out["hit"] = {"day": hit_rate(self.store, daily, now, last=True),
+                          "week": hit_rate(self.store, daily, now, 7),
+                          "all": hit_rate(self.store, daily, now)}
         except Exception as e:  # noqa: BLE001
             out["hit"] = {"error": str(e)}
         return _clean(out)

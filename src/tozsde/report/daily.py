@@ -60,6 +60,7 @@ class TickerReport:
     past: dict[str, Any] | None = None
     error: str | None = None
     own: bool = False   # Gábor saját részvénye (data.own_tickers)
+    new: bool = False   # friss tőzsdei bevezetés (data.new_tickers)
 
 
 def sentiment_label(z: float, hi: float, lo: float) -> str:
@@ -242,11 +243,11 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
     L.append("")
     for r in reports:
         if r.error:
-            L.append(f"■ {r.ticker}{' [SAJÁT]' if r.own else ''}: HIBA, kimaradt ({r.error})")
+            L.append(f"■ {r.ticker}{' [SAJÁT]' if r.own else ''}{' [FRISS]' if r.new else ''}: HIBA, kimaradt ({r.error})")
             L.append("")
             continue
         p, s = r.price, r.sentiment
-        tag = " [SAJÁT]" if r.own else ""
+        tag = (" [SAJÁT]" if r.own else "") + (" [FRISS]" if r.new else "")
         L.append(f"■ {r.ticker}{tag}  {_num(p['close'])} USD  (1 nap {_pct(p['chg_1d'])}, "
                  f"1 hét {_pct(p['chg_1w'])}, 1 hónap {_pct(p['chg_1m'])})")
         L.append(f"  Hírhangulat: {_z_text(s)} | hírek: {_num(s['news_count'], 0)} "
@@ -299,6 +300,8 @@ th{font-size:13px;color:var(--muted);font-weight:600}tr:last-child td{border-bot
 background:var(--accent);color:var(--card);margin-left:6px;vertical-align:middle}
 tr.ownrow td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .card.owncard{border:2px solid var(--accent)}
+.new{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:999px;
+border:1px solid var(--warn);color:var(--warn);margin-left:6px;vertical-align:middle}
 .flags{margin:8px 0 0;padding:8px 10px;background:var(--warnbg);border-radius:8px;color:var(--warn)}
 .heads{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.heads li{margin:3px 0}
 .heads a{color:inherit}
@@ -319,7 +322,8 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
     e = html.escape
     rows, cards = [], []
     for r in reports:
-        badge = "<span class='own'>saját</span>" if r.own else ""
+        badge = ("<span class='own'>saját</span>" if r.own else "") + \
+            ("<span class='new'>friss</span>" if r.new else "")
         trc = " class='ownrow'" if r.own else ""
         if r.error:
             rows.append(f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td colspan='8' class='neg'>"

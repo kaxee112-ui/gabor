@@ -119,10 +119,11 @@ van hírlefedettsége (kb. 1 év); az ár előtte `backtest.warmup_days` napig c
 A rövid tőzsdei múltú papírok (pl. a 2026 júniusában bevezetett SPCX) ebből kimaradnak
 (`backtest.min_history_days`), különben a közös időszak az ő pár hónapjukra zsugorodna.
 
-**Tickerek**: a config `data.tickers` listája az 50 legnagyobb amerikai cég (2026. november) +
-RBLX. A `data.own_tickers` Gábor saját részvényei („saját” címke): TSLA, SPCX, RBLX, NVDA.
+**Tickerek**: a config `data.tickers` listája 100 részvény: a 81 legnagyobb amerikai cég (2026. november) +
+RBLX + 18 friss tőzsdei bevezetés. A `data.own_tickers` Gábor saját részvényei („saját” címke): TSLA, SPCX, RBLX, NVDA.
+A `data.new_tickers` a 20 friss bevezetés („friss” címke, köztük ANT és SPCX).
 Teljes futás: `run_multi.cmd` (letöltés + VADER backtest + walk-forward).
-Az első hírletöltés 51 tickerre a Finnhub ingyenes kerete (60 lekérés/perc) miatt több óra,
+Az első hírletöltés 100 tickerre a Finnhub ingyenes kerete (60 lekérés/perc) miatt több óra,
 utána a cache-ből megy.
 
 **Stratégia** (`strategy` a configban, szándékosan kevés paraméter): a `sentiment_ewm` 60 napos

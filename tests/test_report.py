@@ -213,6 +213,7 @@ def test_own_tickers_first_and_marked(tmp_path, monkeypatch):
     cfg["data"]["cache_dir"] = str(tmp_path / "cache")
     cfg["data"]["tickers"] = ["AAA", "OWN"]
     cfg["data"]["own_tickers"] = ["OWN"]
+    cfg["data"]["new_tickers"] = ["AAA"]
     cfg["nlp"]["cache_scores"] = False
 
     class FakePrices:
@@ -228,6 +229,7 @@ def test_own_tickers_first_and_marked(tmp_path, monkeypatch):
     assert txt.index("OWN [SAJÁT]") < txt.index("■ AAA")
     page = (tmp_path / "out" / "jelentes_2025-06-30.html").read_text(encoding="utf-8")
     assert "<span class='own'>saját</span>" in page
+    assert "■ AAA [FRISS]" in txt and "<span class='new'>friss</span>" in page
 
 
 def test_capped_flag_wording():

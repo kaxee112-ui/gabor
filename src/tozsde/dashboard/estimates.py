@@ -176,22 +176,26 @@ def compare(est: dict[str, Any], actual: dict[str, float]) -> list[dict[str, Any
 
 
 def hit_rate(store: EstimateStore, daily_close: pd.DataFrame, now: pd.Timestamp,
-             days: int) -> dict[str, Any]:
-    """Az elmúlt `days` naptári nap lezárt, nyitás előtt mentett becsléseinek
+             days: int | None = None, last: bool = False) -> dict[str, Any]:
+    """Az elmúlt `days` naptári nap (None = indulás óta; last = csak az utolsó
+    lezárt nap) lezárt, nyitás előtt mentett becsléseinek
     találati aránya (valós záró-változás a sávban) és átlagos tévedése
     (|valós - közép|, százalékpontban).
 
     daily_close: napi záróárak (index: dátum, oszlop: ticker)."""
     now = now.tz_convert(NY)
-    since = (now - pd.Timedelta(days=days)).normalize().tz_localize(None)
+    since = pd.Timestamp.min if days is None else (now - pd.Timedelta(days=days)).normalize().tz_localize(None)
     idx = pd.DatetimeIndex(daily_close.index).tz_localize(None).normalize() \
         if getattr(daily_close.index, "tz", None) is not None else pd.DatetimeIndex(daily_close.index).normalize()
     close = daily_close.copy()
     close.index = idx
     rets = close.pct_change(fill_method=None)
     hits = total = 0
+    last_day = None
     errs: list[float] = []
-    for day in store.days():
+    for day in reversed(store.days()):
+        if last and total:
+            break
         d = pd.Timestamp(day)
         if d < since or d not in rets.index:
             continue
@@ -207,6 +211,7 @@ def hit_rate(store: EstimateStore, daily_close: pd.DataFrame, now: pd.Timestamp,
             total += 1
             hits += int(e["lo"] <= a <= e["hi"])
             errs.append(abs(a - e["center"]))
-    return {"hits": hits, "total": total,
+            last_day = day
+    return {"day": last_day if total else None, "hits": hits, "total": total,
             "rate": hits / total if total else None,
             "mean_error": sum(errs) / len(errs) if errs else None}

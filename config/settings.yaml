@@ -172,8 +172,14 @@ dashboard:
   snapshot_minutes: 5    # a nyitás után ennyi perccel nézi az esőket / emelkedőket
   movers: 6              # ennyi esőt és emelkedőt mutat
   estimate:
-    sent_weight: 0.25    # a hangulat súlya (napi volatilitás-egységben)
+    sent_weight: 0.25    # a hangulat súlya (napi volatilitás-egységben), a tanulás kiindulópontja
+    pre_weight: 1.0      # a nyitás előtti mozgás súlya, a tanulás kiindulópontja
     band_width: 0.5      # a becsült sáv fél szélessége (napi volatilitás-egységben)
     z_clip: 2.0
     top_n: 5             # ennyi várható vesztes és nyertes
     min_news: 5          # ennél kevesebb friss hír: az indoklásban „kevés friss hír”
+    # Tanulás zárás után: a két súlyt a lezárt napok tévedéseiből igazítja.
+    # Csak lezárt napokból (look-ahead nincs), lassan, korlátok közt (overfitting ellen).
+    learn_window: 20     # ennyi utolsó lezárt napból tanul (0 = kikapcsolva)
+    learn_min_days: 5    # ennél kevesebb lezárt napnál az alapsúlyok maradnak
+    learn_prior_days: 20 # ennyi napnyi súllyal húz az alapértékhez (10 nap után is csak 1/3 rész)

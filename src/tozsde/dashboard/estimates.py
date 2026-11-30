@@ -12,8 +12,12 @@ Look-ahead védelem:
     * A valóságot (záróár-változás) csak a célnap zárása után vetjük össze.
 
 A becslés szándékosan egyszerű (overfitting ellen):
-    közép = nyitás előtti mozgás + k * napi volatilitás * hangulat-z (levágva ±2)
+    közép = b * nyitás előtti mozgás + k * napi volatilitás * hangulat-z (levágva ±2)
     sáv   = közép ± w * napi volatilitás
+
+Tanulás (learn): a b és k súlyt a már lezárt napok becslése és valós
+záró-változása alapján igazítja (gördülő ablak, legkisebb négyzetek). Kevés
+napnál erősen a config alapértékéhez húz, és korlátok közt marad.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterable
 
+import numpy as np
 import pandas as pd
 
 NY = "America/New_York"
@@ -30,10 +35,14 @@ CLOSE_TIME = "16:00"
 
 DEFAULTS = {
     "sent_weight": 0.25,   # k: a hangulat súlya napi volatilitás-egységben
+    "pre_weight": 1.0,     # b: a nyitás előtti mozgás súlya
     "band_width": 0.5,     # w: a sáv fél szélessége napi volatilitás-egységben
     "z_clip": 2.0,
     "top_n": 5,            # ennyi várható vesztes / nyertes
     "min_news": 5,         # ennél kevesebb friss hír: "kevés hír" (az indoklásban ellene szól)
+    "learn_window": 20,    # ennyi utolsó lezárt napból tanul (0 = nem tanul)
+    "learn_min_days": 5,   # ennél kevesebb lezárt napnál az alapsúlyok maradnak
+    "learn_prior_days": 20,  # ennyi "napnyi" súllyal húz az alapértékhez (lassú tanulás)
 }
 
 
@@ -98,7 +107,9 @@ def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
         return {"ticker": row["ticker"], "own": bool(row.get("own")), "center": pre, "lo": math.nan,
                 "hi": math.nan, "z": z, "pre": pre, "fresh_count": n, "signal": False,
                 "reason": "Nincs jelzés: kevés árfolyamadat (új részvény)"}
-    center = pre + st["sent_weight"] * vol_d * z
+    center = st["pre_weight"] * pre + st["sent_weight"] * vol_d * z
+    base = st.get("base", st)
+    base_center = base["pre_weight"] * pre + base["sent_weight"] * vol_d * z
     hw = st["band_width"] * vol_d
     # tényezők: (szöveg, irány) +1 = felfelé, -1 = lefelé, 0 = bizonytalanság
     f: list[tuple[str, int]] = []
@@ -121,7 +132,7 @@ def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any]:
               else "Nincs jelzés: " + ", ".join(t for t, s in f if s == 0))
     return {"ticker": row["ticker"], "own": bool(row.get("own")), "center": center,
             "lo": center - hw, "hi": center + hw, "z": z, "pre": pre, "fresh_count": n,
-            "signal": signal, "reason": reason}
+            "vol_d": vol_d, "base_center": base_center, "signal": signal, "reason": reason}
 
 
 def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
@@ -200,35 +211,81 @@ def hit_rate(store: EstimateStore, daily_close: pd.DataFrame, now: pd.Timestamp,
     (|valós - közép|, százalékpontban).
 
     daily_close: napi záróárak (index: dátum, oszlop: ticker)."""
-    now = now.tz_convert(NY)
-    since = pd.Timestamp.min if days is None else (now - pd.Timedelta(days=days)).normalize().tz_localize(None)
-    idx = pd.DatetimeIndex(daily_close.index).tz_localize(None).normalize() \
-        if getattr(daily_close.index, "tz", None) is not None else pd.DatetimeIndex(daily_close.index).normalize()
-    close = daily_close.copy()
-    close.index = idx
-    rets = close.pct_change(fill_method=None)
+    since = pd.Timestamp.min if days is None else \
+        (now.tz_convert(NY) - pd.Timedelta(days=days)).normalize().tz_localize(None)
     hits = total = 0
     last_day = None
     errs: list[float] = []
-    for day in reversed(store.days()):
+    base_errs: list[float] = []
+    for day, est, r in _closed(store, daily_close, now):
         if last and total:
             break
-        d = pd.Timestamp(day)
-        if d < since or d not in rets.index:
-            continue
-        if now < d.tz_localize(NY) + pd.Timedelta(CLOSE_TIME + ":00"):
-            continue   # még nem zárt
-        est = store.load(day)
-        if not est or not est.get("before_open"):
+        if pd.Timestamp(day) < since:
             continue
         for e in est.get("losers", []) + est.get("winners", []):
-            a = _f(rets.loc[d].get(e["ticker"])) if e["ticker"] in rets.columns else math.nan
+            a = _f(r.get(e["ticker"]))
             if math.isnan(a):
                 continue
             total += 1
             hits += int(e["lo"] <= a <= e["hi"])
             errs.append(abs(a - e["center"]))
+            base_errs.append(abs(a - _f(e.get("base_center", e["center"]))))
             last_day = day
     return {"day": last_day if total else None, "hits": hits, "total": total,
             "rate": hits / total if total else None,
-            "mean_error": sum(errs) / len(errs) if errs else None}
+            "mean_error": sum(errs) / len(errs) if errs else None,
+            "base_error": sum(base_errs) / len(base_errs) if base_errs else None}
+
+
+def _closed(store: EstimateStore, daily_close: pd.DataFrame, now: pd.Timestamp):
+    """A lezárt, nyitás előtt mentett becslések, legfrissebb elöl:
+    (nap, becslés, aznapi záró-változások tickerenként)."""
+    now = now.tz_convert(NY)
+    close = daily_close.copy()
+    idx = pd.DatetimeIndex(close.index)
+    close.index = (idx.tz_localize(None) if idx.tz is not None else idx).normalize()
+    rets = close.pct_change(fill_method=None)
+    for day in reversed(store.days()):
+        d = pd.Timestamp(day)
+        if d not in rets.index or now < d.tz_localize(NY) + pd.Timedelta(CLOSE_TIME + ":00"):
+            continue   # nincs adat, vagy még nem zárt
+        est = store.load(day)
+        if est and est.get("before_open"):
+            yield day, est, rets.loc[d]
+
+
+def learn(store: EstimateStore, daily_close: pd.DataFrame, now: pd.Timestamp,
+          settings: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Súlyok a következő becsléshez, csak a `now` előtt már lezárt napokból.
+
+    Minden részvény minden lezárt napja egy pont: valós záró-változás ~
+    b * nyitás előtti mozgás + k * napi vol * hangulat-z. A kapott b, k csak
+    n / (n + learn_prior_days) arányban mozdul el az alapértéktől, és
+    korlátok közt marad (b: 0..1,5; k: 0..2 x alap)."""
+    st = {**DEFAULTS, **(settings or {})}
+    base = {"pre_weight": float(st["pre_weight"]), "sent_weight": float(st["sent_weight"])}
+    X, y, days = [], [], []
+    for day, est, r in _closed(store, daily_close, now):
+        if len(days) >= st["learn_window"]:
+            break
+        before = len(y)
+        for e in est.get("all", []):
+            vol_d = _f(e.get("vol_d"))
+            if math.isnan(vol_d):  # régebbi mentés: a sávból
+                vol_d = (_f(e.get("hi")) - _f(e.get("lo"))) / (2 * st["band_width"])
+            a = _f(r.get(e["ticker"]))
+            if math.isnan(a) or math.isnan(vol_d):
+                continue
+            X.append([_f(e.get("pre")), vol_d * _f(e.get("z"))])
+            y.append(a)
+        if len(y) > before:
+            days.append(day)
+    out = {**base, "days": len(days), "base": base}
+    if len(days) < st["learn_min_days"]:
+        return out
+    b, k = np.linalg.lstsq(np.array(X), np.array(y), rcond=None)[0]
+    s = len(days) / (len(days) + st["learn_prior_days"])
+    out["pre_weight"] = float(np.clip(base["pre_weight"] + s * (b - base["pre_weight"]), 0.0, 1.5))
+    out["sent_weight"] = float(np.clip(base["sent_weight"] + s * (k - base["sent_weight"]),
+                                       0.0, 2 * base["sent_weight"]))
+    return out

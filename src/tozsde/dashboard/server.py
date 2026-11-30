@@ -22,7 +22,8 @@ import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
 from . import live
-from .estimates import EstimateStore, compare, is_trading_day, hit_rate, make_estimates, session_open, target_session
+from .estimates import (EstimateStore, compare, is_trading_day, hit_rate, learn, make_estimates, session_open,
+                        target_session)
 
 STATIC = Path(__file__).parent / "static"
 NY = live.NY
@@ -81,7 +82,13 @@ class Dashboard:
                      "reliable": r.sentiment.get("reliable"), "trend": r.price.get("trend"),
                      "fresh_count": r.sentiment.get("fresh_count"), "pre": pre.get(r.ticker)}
                     for r in reports if not r.error]
-            est = make_estimates(rows, pd.Timestamp.now(tz=NY), self.dash.get("estimate"))
+            st = self.dash.get("estimate") or {}
+            try:  # zárás utáni tanulás: csak a már lezárt napokból
+                lw = learn(self.store, live.fetch_daily(self.tickers, "1y"), now, st)
+            except Exception:  # noqa: BLE001 - tanulás nélkül az alapsúlyokkal megy
+                lw = {}
+            est = make_estimates(rows, pd.Timestamp.now(tz=NY), {**st, **lw})
+            est["learned"] = lw
             self.store.save_first(_clean(est))
             self.status = {"state": "kész", "message": ""}
         except Exception as e:  # noqa: BLE001
@@ -123,6 +130,7 @@ class Dashboard:
             out["estimate"] = {"target_date": day, "created_at": est.get("created_at"),
                                "before_open": est.get("before_open"),
                                "summary": est.get("summary"), "no_signal": est.get("no_signal", []),
+                               "learned": est.get("learned"),
                                "losers": compare({"losers": est.get("losers", [])}, actual),
                                "winners": compare({"winners": est.get("winners", [])}, actual)}
         else:

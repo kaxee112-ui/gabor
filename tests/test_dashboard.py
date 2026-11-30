@@ -162,6 +162,8 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     cfg["data"]["cache_dir"] = str(tmp_path)
     cfg["data"]["tickers"] = ["AAA", "BBB", "CCC"]
     cfg["data"]["own_tickers"] = ["BBB"]
+    cfg["report"]["out_dir"] = str(tmp_path)
+    (tmp_path / "jelentes_2026-11-27.html").write_text("<p>napi</p>", encoding="utf-8")
     app = server.Dashboard(cfg)
     monkeypatch.setattr(app, "ensure_estimate", lambda now=None: None)
     monkeypatch.setattr(live, "fetch_intraday", lambda t, prepost=False: intraday())
@@ -190,6 +192,8 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(base + "/api/chart?t=ZZZ&tf=1W")
         assert e.value.code == 400
+        assert urllib.request.urlopen(base + "/jelentes").read() == b"<p>napi</p>"
+        assert urllib.request.urlopen(base + "/favicon.ico").read()[:4] == b"\x00\x00\x01\x00"
     finally:
         srv.shutdown()
         srv.server_close()

@@ -94,12 +94,23 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
     tz = d["timezone"]
     now = now if now is not None else pd.Timestamp.now(tz=tz)
     reports, model, strategy, news_name = collect_reports(cfg, args.tickers, now, args.model)
+    html_path = write_report(cfg, reports, model, strategy, news_name, now, args.out)
+    if html_path is None:
+        return 1
+    if args.open:
+        webbrowser.open(html_path.as_uri())
+    return 0
 
+
+def write_report(cfg: dict, reports: list[TickerReport], model, strategy, news_name: str,
+                 now: pd.Timestamp, out: str | Path | None = None) -> Path | None:
+    """A kész számításokból megírja a HTML és TXT jelentést. Hiba esetén None."""
+    rs = report_settings(cfg)
     reports = order_reports(reports)
     ok = [r for r in reports if not r.error]
     if not ok:
         print("[jelentés] Egyik részvényhez sem sikerült adatot szerezni.")
-        return 1
+        return None
     local = now.tz_convert(rs["local_timezone"])
     price_date = max(r.price["date"] for r in ok)
     header = {
@@ -114,7 +125,7 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
         "change_days": int(rs["change_days"]),
         "news_source": news_name.capitalize(),
     }
-    out_dir = _abs(args.out)
+    out_dir = _abs(out or rs.get("out_dir", "jelentesek"))
     out_dir.mkdir(parents=True, exist_ok=True)
     text = render_text(reports, header)
     html_path = out_dir / f"jelentes_{header['date']}.html"
@@ -122,9 +133,7 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
     (out_dir / f"jelentes_{header['date']}.txt").write_text(text, encoding="utf-8")
     print("\n" + text)
     print(f"Jelentés: {html_path}")
-    if args.open:
-        webbrowser.open(html_path.as_uri())
-    return 0
+    return html_path
 
 
 if __name__ == "__main__":

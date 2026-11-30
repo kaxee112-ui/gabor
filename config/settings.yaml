@@ -133,7 +133,7 @@ validation:
     entry_z: [0.5, 0.25, 1.0]
     lookback: [60, 20]
 
-# Napi döntéstámogató jelentés: python -m tozsde.report (vagy napi_jelentes.cmd).
+# Napi döntéstámogató jelentés: python -m tozsde.report, vagy a felületen a „Napi jelentés” gomb.
 # NEM vételi / eladási jelzés: a hangulat önmagában a backtestben nem adott előnyt.
 report:
   out_dir: "jelentesek"

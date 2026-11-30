@@ -425,7 +425,9 @@ a nyíl az elmúlt {header['change_days']} nap változása. A „friss hírek”
 tájékoztatók: a mai záróárhoz számolt {header['stop_pct']:.0%}-os és a volatilitáshoz igazított
 ({header['atr_mult']:g}×ATR) szint. Ha a hírek száma kevés, a hangulat nem megbízható.
 A „kitörés?” címke: az ársáv az elmúlt fél évhez képest szűk, és az ár a 20 napos csúcs közelében
-van. Gyakran hamis jelzés, a nagy mozgás iránya sem biztos.</p>
+van. Gyakran hamis jelzés, a nagy mozgás iránya sem biztos. A próba (80 részvény, 2018 óta,
+költségekkel) szerint a jelölés után 10 nappal átlagosan nem volt jobb a hozam, mint egy véletlen napon
+(+0,2% vs +0,6%).</p>
 <p>Adatforrás: árfolyam yfinance, hírek {e(header['news_source'])}. A múltbeli eredmény nem garancia
 a jövőre.</p></footer>
 </main></body></html>"""

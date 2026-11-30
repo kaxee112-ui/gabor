@@ -94,7 +94,8 @@ svg{display:block;width:100%;height:auto}
 </div>
 
 <script>
-const TF=[["1D","1 nap"],["1W","1 hét"],["1M","1 hónap"],["6M","6 hónap"],["1Y","1 év"]];
+const TF=[["1m","1 nap, 1 perc"],["1D","1 nap, 5 perc"],["1W","1 hét"],["1M","1 hónap"],["6M","6 hónap"],["1Y","1 év"]];
+const day=()=>S.tf==="1m"||S.tf==="1D";
 let S={t:"SPX",tf:"1D",own:new Set(),fresh:new Set(),stop:0.05,ov:null};
 const fmt=(x,d=2)=>x==null?"–":x.toLocaleString("hu-HU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(x,d=1)=>x==null?"–":(x>0?"+":x<0?"−":"")+fmt(Math.abs(x*100),d)+"%";
@@ -121,7 +122,7 @@ function drawChart(d){
   const tl=i=>{const dt=new Date(p[i][0]);return d.intraday?dt.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):dt.toLocaleDateString("hu-HU",{year:"2-digit",month:"2-digit",day:"2-digit"})};
   [0,Math.floor((p.length-1)/2),p.length-1].forEach((i,k)=>{g+=`<text x="${x(i)}" y="${H-6}" font-size="12" fill="#7f8c9b" text-anchor="${["start","middle","end"][k]}">${tl(i)}</text>`});
   let s="";if(stop){s=`<line x1="${L}" x2="${W-R}" y1="${y(stop)}" y2="${y(stop)}" stroke="#ff6464" stroke-dasharray="6 5" stroke-width="1.5"/><text x="${L+4}" y="${y(stop)-6}" font-size="12" fill="#ff6464">stop-loss (−${fmt(S.stop*100,0)}%): ${fmt(stop,2)}</text>`}
-  let base="";if(d.first!=null&&S.tf==="1D"){base=`<line x1="${L}" x2="${W-R}" y1="${y(d.first)}" y2="${y(d.first)}" stroke="#7f8c9b" stroke-dasharray="2 4"/>`}
+  let base="";if(d.first!=null&&day()){base=`<line x1="${L}" x2="${W-R}" y1="${y(d.first)}" y2="${y(d.first)}" stroke="#7f8c9b" stroke-dasharray="2 4"/>`}
   const lx=x(p.length-1),ly=y(d.last);
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="árfolyam grafikon">${g}${base}<path d="${path} L${lx} ${H-B} L${L} ${H-B} Z" fill="${col}" opacity=".10"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>${s}<circle cx="${lx}" cy="${ly}" r="4" fill="${col}"/><g id="hov" visibility="hidden"><line id="hl" y1="${T}" y2="${H-B}" stroke="#7f8c9b"/><circle id="hc" r="4" fill="${col}"/><text id="ht" y="${T+12}" font-size="13" fill="#d9e1ea" font-family="Consolas,monospace"></text></g></svg>`;
   const sv=el.querySelector("svg"),hv=sv.querySelector("#hov");
@@ -135,7 +136,7 @@ function drawChart(d){
   const ch=d.first?d.last/d.first-1:null;
   document.getElementById("cprice").textContent=fmt(d.last,2);
   const c=document.getElementById("cchg");c.textContent=pct(ch,2);c.className="num "+cls(ch);
-  document.getElementById("cnote").textContent=S.tf==="1D"?"Változás az előző záráshoz képest (szaggatott vonal).":"Változás az időtáv elejéhez képest.";
+  document.getElementById("cnote").textContent=day()?"Változás az előző záráshoz képest (szaggatott vonal).":"Változás az időtáv elejéhez képest.";
 }
 async function loadChart(){
   document.getElementById("cname").innerHTML=(S.t==="SPX"?"S&amp;P 500 index":esc(S.t))+tag(S.t);tfButtons();
@@ -189,7 +190,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-tf],[data-
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
 loadOverview();loadChart();
 setInterval(loadOverview,60000);
-setInterval(()=>{if(S.tf==="1D"||S.tf==="1W")loadChart()},120000);
+setInterval(()=>{if(day()||S.tf==="1W")loadChart()},120000);
 </script>
 </body>
 </html>

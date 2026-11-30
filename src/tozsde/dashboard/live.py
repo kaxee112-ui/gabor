@@ -19,6 +19,7 @@ INDEX_SYMBOL = {"SPX": "^GSPC"}
 
 # időtáv-gomb -> (yfinance period, interval)
 TIMEFRAMES = {
+    "1m": ("5d", "1m"),
     "1D": ("5d", "5m"),
     "1W": ("5d", "30m"),
     "1M": ("1mo", "1d"),
@@ -165,7 +166,7 @@ def fetch_chart(ticker: str, tf: str) -> dict[str, Any]:
     def load():
         h = yf.Ticker(sym).history(period=period, interval=interval, auto_adjust=False)
         return chart_payload(ticker, tf, h)
-    return CACHE.get(("chart", ticker, tf), 60 if tf in ("1D", "1W") else 900, load)
+    return CACHE.get(("chart", ticker, tf), 60 if tf in ("1m", "1D", "1W") else 900, load)
 
 
 def chart_payload(ticker: str, tf: str, h: pd.DataFrame) -> dict[str, Any]:
@@ -173,7 +174,7 @@ def chart_payload(ticker: str, tf: str, h: pd.DataFrame) -> dict[str, Any]:
         return {"ticker": ticker, "tf": tf, "points": []}
     s = h["Close"].dropna()
     base = None
-    if tf == "1D":   # csak a legutolsó kereskedési nap, az előző zárásához mérve
+    if tf in ("1m", "1D"):   # csak a legutolsó kereskedési nap, az előző zárásához mérve
         last_day = s.index[-1].date()
         before = s[s.index.date < last_day]
         base = float(before.iloc[-1]) if len(before) else None

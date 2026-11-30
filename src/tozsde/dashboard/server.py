@@ -4,7 +4,7 @@ Csak a Python standard könyvtárát használja, nincs külön telepítés.
 Végpontok:
     /                      a felület (static/index.html)
     /api/overview          esők / emelkedők, becslés a valósággal, találati arány
-    /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1D 1W 1M 6M 1Y)
+    /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1m 1D 1W 1M 6M 1Y)
     /jelentes              a legutóbbi napi jelentés (a becsléssel együtt készül)
 """
 from __future__ import annotations

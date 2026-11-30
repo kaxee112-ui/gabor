@@ -40,6 +40,9 @@ def _clean(x: Any) -> Any:
     return x
 
 
+CLOUD_DIR = PROJECT_ROOT / "felho" / "becslesek"
+
+
 class Dashboard:
     def __init__(self, cfg: dict[str, Any] | None = None):
         self.cfg = cfg or load_config()
@@ -49,6 +52,11 @@ class Dashboard:
         cache = Path(d.get("cache_dir", "data_cache"))
         cache = cache if cache.is_absolute() else PROJECT_ROOT / cache
         self.store = EstimateStore(cache / "becslesek")
+        # a felhőben (GitHub) készült becslések: csak ahol a gépen még nincs (az első mentés marad)
+        cloud = EstimateStore(CLOUD_DIR)
+        for day in cloud.days():
+            if est := cloud.load(day):
+                self.store.save_first(est)
         self.dash = self.cfg.get("dashboard") or {}
         self.local_tz = (self.cfg.get("report") or {}).get("local_timezone", "Europe/Budapest")
         self.status = {"state": "nincs", "message": ""}

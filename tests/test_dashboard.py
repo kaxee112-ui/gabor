@@ -240,3 +240,18 @@ def test_learn_slowly_from_closed_days_only(tmp_path):
     est = make_estimates(rows(), ts("2026-11-15 12:00"), w)
     e = est["all"][0]
     assert e["center"] == pytest.approx(w["pre_weight"] * e["pre"] + w["sent_weight"] * e["vol_d"] * e["z"])
+
+
+def test_cloud_estimate_md_and_import(tmp_path, monkeypatch):
+    from tozsde.dashboard import __main__ as cli
+    from tozsde.config import load_config
+    monkeypatch.setattr(cli, "CLOUD_DIR", tmp_path / "felho" / "becslesek")
+    monkeypatch.setattr(server, "CLOUD_DIR", tmp_path / "felho" / "becslesek")
+    est = make_estimates(rows(), ts("2026-11-29 12:00"))
+    EstimateStore(cli.CLOUD_DIR).save_first(est)
+    cli.write_md(est, ["BBB"])
+    md = (tmp_path / "felho" / "BECSLES.md").read_text(encoding="utf-8")
+    assert "Becslés: 2026-11-30" in md and "| AAA | -1,5% |" in md and "BBB (saját)" in md
+    cfg = load_config()
+    cfg["data"]["cache_dir"] = str(tmp_path / "gep")
+    assert server.Dashboard(cfg).store.load("2026-11-30")["target_date"] == "2026-11-30"   # a gépre átvéve

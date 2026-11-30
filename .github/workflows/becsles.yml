@@ -7,6 +7,8 @@ on:
     - cron: "15 13 * * 1-5"   # 14:15 budapesti téli idő (nyitás 15:30)
     - cron: "50 13 * * 1-5"   # tartalék, ha az első kimarad (ha már van becslés, nem csinál semmit)
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-a20oov]   # csak a teszthez, merge előtt kivesszük
 permissions:
   contents: write
 concurrency: becsles

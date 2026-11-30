@@ -37,6 +37,9 @@ FREE_HISTORY = pd.Timedelta(days=365)
 
 
 
+RATE_LIMIT_WAITS = (61, 61, 120, None)   # mp; None = utolsó próba
+
+
 def finnhub_symbol(ticker: str) -> str:
     """Yahoo-jelölés -> Finnhub-jelölés: a részvényosztályt a Yahoo kötőjellel
     (BRK-B), a Finnhub ponttal (BRK.B) írja."""
@@ -157,9 +160,14 @@ class FinnhubNewsProvider:
         if self._session is None:
             import requests
             self._session = requests.Session()
-        resp = self._session.get(API_URL, params=params, timeout=self.timeout)
-        self.requests_made += 1
-        status = getattr(resp, "status_code", 200)
+        for wait in RATE_LIMIT_WAITS:   # 429 után vár (a percenkénti keret újraindul), és újrapróbál
+            resp = self._session.get(API_URL, params=params, timeout=self.timeout)
+            self.requests_made += 1
+            status = getattr(resp, "status_code", 200)
+            if status != 429 or wait is None:
+                break
+            log.warning("Finnhub: túl sok lekérés (429), %d mp várakozás, utána újra.", wait)
+            time.sleep(wait)
         if status == 429:
             raise FinnhubRateLimitError("Finnhub: túl sok lekérés (429). Várj egy percet.")
         if status in (401, 403):

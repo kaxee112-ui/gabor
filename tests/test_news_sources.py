@@ -74,9 +74,18 @@ def test_finnhub_request_params_and_chunking():
     assert s.calls[0] == {"symbol": "AAPL", "from": "2024-01-01", "to": "2024-01-30", "token": "TEST"}
 
 
-def test_finnhub_http_errors():
+def test_finnhub_waits_and_retries_on_429(monkeypatch):
+    waits = []
+    monkeypatch.setattr("tozsde.data.finnhub.time.sleep", waits.append)
+    s = FakeSession(FakeResp({}, 429), FakeResp({}, 429), _fh_sample())
+    df = _fh(s).get_news("AAPL", "2024-01-15", "2024-01-15")
+    assert len(s.calls) == 3 and waits == [61, 61] and len(df) > 0
+
+
+def test_finnhub_http_errors(monkeypatch):
+    monkeypatch.setattr("tozsde.data.finnhub.time.sleep", lambda s: None)
     with pytest.raises(FinnhubRateLimitError):
-        _fh(FakeSession(FakeResp({}, 429))).get_news("AAPL", "2024-01-15", "2024-01-15")
+        _fh(FakeSession(*[FakeResp({}, 429)] * 4)).get_news("AAPL", "2024-01-15", "2024-01-15")
     with pytest.raises(FinnhubAccessError):
         _fh(FakeSession(FakeResp({}, 401))).get_news("AAPL", "2024-01-15", "2024-01-15")
     with pytest.raises(AccessDeniedError):
@@ -84,7 +93,8 @@ def test_finnhub_http_errors():
             "AAPL", "2024-01-15", "2024-01-15")
 
 
-def test_finnhub_cache_and_no_cache_on_error(tmp_path):
+def test_finnhub_cache_and_no_cache_on_error(tmp_path, monkeypatch):
+    monkeypatch.setattr("tozsde.data.finnhub.time.sleep", lambda s: None)
     s = FakeSession(_fh_sample())
     p = _fh(s, cache=DataCache(tmp_path))
     a = p.get_news("AAPL", "2024-01-15", "2024-01-15")
@@ -94,7 +104,7 @@ def test_finnhub_cache_and_no_cache_on_error(tmp_path):
 
     err_dir = tmp_path / "err"
     with pytest.raises(RateLimitError):
-        _fh(FakeSession(FakeResp({}, 429)), cache=DataCache(err_dir)).get_news(
+        _fh(FakeSession(*[FakeResp({}, 429)] * 4), cache=DataCache(err_dir)).get_news(
             "AAPL", "2024-01-15", "2024-01-15")
     assert not list(err_dir.glob("*.pkl"))
 

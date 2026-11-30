@@ -77,3 +77,27 @@ def price_indicators(df: pd.DataFrame, sma_short: int = 50, sma_long: int = 200,
     out["stop_atr_level"] = close - atr_mult * out["atr"] if not math.isnan(out["atr"]) else math.nan
     out["stop_atr_pct"] = atr_mult * out["atr"] / close if not math.isnan(out["atr"]) else math.nan
     return out
+
+
+def breakout_frame(df: pd.DataFrame, window: int = 20, squeeze_lookback: int = 126,
+                   squeeze_pct: float = 0.2, near_high: float = 0.03,
+                   volume_mult: float = 1.5) -> pd.DataFrame:
+    """Kitörés-gyanú minden napra, csak az adott napig ismert adatból.
+
+    * szűk sáv: a Bollinger-szélesség (szórás / átlag, `window` nap) az elmúlt
+      `squeeze_lookback` nap alsó `squeeze_pct` részében van;
+    * csúcs közelében: a záróár legfeljebb `near_high`-val a megelőző `window`
+      nap legmagasabb záróára (ellenállás) alatt, vagy már fölötte;
+    * forgalom (csak megerősítés): a napi forgalom a `window` napos átlag
+      `volume_mult`-szorosa fölött.
+    Jel = szűk sáv ÉS csúcs közelében."""
+    p = _price(df)
+    width = p.rolling(window).std() / p.rolling(window).mean()
+    rank = width.rolling(squeeze_lookback, min_periods=squeeze_lookback).rank(pct=True)
+    res = p.shift(1).rolling(window).max()
+    out = pd.DataFrame({"squeeze": rank <= squeeze_pct, "near": p >= res * (1 - near_high),
+                        "res": res}, index=df.index)
+    vol = df["volume"].astype(float) if "volume" in df.columns else pd.Series(np.nan, index=df.index)
+    out["vol_up"] = vol >= volume_mult * vol.shift(1).rolling(window).mean()
+    out["signal"] = out["squeeze"] & out["near"]
+    return out

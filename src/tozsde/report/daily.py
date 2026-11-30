@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .indicators import price_indicators
+from .indicators import _price, breakout_frame, price_indicators
 
 DEFAULTS: dict[str, Any] = {
     "news_days": 150,          # ennyi naptári nap hír kell a hangulat z-pontszámához
@@ -43,6 +43,9 @@ DEFAULTS: dict[str, Any] = {
     "drawdown_warn": 0.20,     # ennyivel az 52 hetes csúcs alatt: figyelmeztetés
     "local_timezone": "Europe/Budapest",
     "backtest_note": [],
+    # kitörés-gyanú (report.indicators.breakout_frame), tájékoztató
+    "breakout": {"window": 20, "squeeze_lookback": 126, "squeeze_pct": 0.2,
+                 "near_high": 0.03, "volume_mult": 1.5},
 }
 
 
@@ -61,6 +64,7 @@ class TickerReport:
     error: str | None = None
     own: bool = False   # Gábor saját részvénye (data.own_tickers)
     new: bool = False   # friss tőzsdei bevezetés (data.new_tickers)
+    breakout: str | None = None   # kitörés-gyanú indoklása, ha fennáll
 
 
 def sentiment_label(z: float, hi: float, lo: float) -> str:
@@ -160,6 +164,27 @@ def build_flags(price: dict[str, Any], sent: dict[str, Any], rs: dict[str, Any])
     return f
 
 
+def breakout_reason(prices: pd.DataFrame, sent: dict[str, Any], rs: dict[str, Any]) -> str | None:
+    """Ha a legutolsó lezárt napon kitörés-gyanú áll fenn: mellette / ellene indoklás."""
+    b = breakout_frame(prices, **rs["breakout"]).iloc[-1]
+    if not b["signal"]:
+        return None
+    gap = _price(prices).iloc[-1] / b["res"] - 1
+    pro = ["szűkülő ársáv", "a 20 napos csúcs fölött" if gap > 0 else
+           f"{-gap:.1%}-kal a 20 napos csúcs alatt".replace(".", ",")]
+    con = []
+    if b["vol_up"]:
+        pro.append("megugró forgalom")
+    else:
+        con.append("nincs megugró forgalom")
+    z = _f(sent.get("z"))
+    if z >= rs["sentiment_z_high"]:
+        pro.append("pozitív hírhangulat")
+    elif z <= rs["sentiment_z_low"]:
+        con.append("negatív hírhangulat")
+    return f"Mellette: {', '.join(pro)} · Ellene: {', '.join(con) or '–'}"
+
+
 def build_ticker_report(ticker: str, prices: pd.DataFrame, feat: pd.DataFrame,
                         scored: pd.DataFrame, strategy, now: pd.Timestamp,
                         cfg: dict[str, Any], past: dict[str, Any] | None = None) -> TickerReport:
@@ -175,7 +200,8 @@ def build_ticker_report(ticker: str, prices: pd.DataFrame, feat: pd.DataFrame,
     sent = sentiment_summary(feat, scored, strategy, now, rs, lag)
     since = feat["decision_time"].iloc[-2] if len(feat) > 1 else feat["decision_time"].iloc[-1]
     heads = pick_headlines(scored, since, now, int(rs["headlines"]))
-    return TickerReport(ticker, price, sent, heads, build_flags(price, sent, rs), past)
+    return TickerReport(ticker, price, sent, heads, build_flags(price, sent, rs), past,
+                        breakout=breakout_reason(prices, sent, rs))
 
 
 def order_reports(reports: list[TickerReport]) -> list[TickerReport]:
@@ -247,7 +273,8 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
             L.append("")
             continue
         p, s = r.price, r.sentiment
-        tag = (" [SAJÁT]" if r.own else "") + (" [FRISS]" if r.new else "")
+        tag = (" [SAJÁT]" if r.own else "") + (" [FRISS]" if r.new else "") + \
+            (" [KITÖRÉS?]" if r.breakout else "")
         L.append(f"■ {r.ticker}{tag}  {_num(p['close'])} USD  (1 nap {_pct(p['chg_1d'])}, "
                  f"1 hét {_pct(p['chg_1w'])}, 1 hónap {_pct(p['chg_1m'])})")
         L.append(f"  Hírhangulat: {_z_text(s)} | hírek: {_num(s['news_count'], 0)} "
@@ -266,6 +293,8 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
             L.append(f"    − {h['headline'][:110]} ({h['source']})")
         for h in r.headlines.get("pos", []):
             L.append(f"    + {h['headline'][:110]} ({h['source']})")
+        if r.breakout:
+            L.append(f"  Kitörés-gyanú: {r.breakout}")
         if r.flags:
             L.append("  Figyelendő: " + "; ".join(r.flags))
         L.append("")
@@ -302,6 +331,8 @@ tr.ownrow td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .card.owncard{border:2px solid var(--accent)}
 .new{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:999px;
 border:1px solid var(--warn);color:var(--warn);margin-left:6px;vertical-align:middle}
+.brk{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:999px;
+border:1px solid var(--pos);color:var(--pos);margin-left:6px;vertical-align:middle}
 .flags{margin:8px 0 0;padding:8px 10px;background:var(--warnbg);border-radius:8px;color:var(--warn)}
 .heads{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.heads li{margin:3px 0}
 .heads a{color:inherit}
@@ -323,7 +354,8 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
     rows, cards = [], []
     for r in reports:
         badge = ("<span class='own'>saját</span>" if r.own else "") + \
-            ("<span class='new'>friss</span>" if r.new else "")
+            ("<span class='new'>friss</span>" if r.new else "") + \
+            ("<span class='brk'>kitörés?</span>" if r.breakout else "")
         trc = " class='ownrow'" if r.own else ""
         if r.error:
             rows.append(f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td colspan='8' class='neg'>"
@@ -366,6 +398,7 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
 <dt>Stop-szintek</dt><dd>-{header['stop_pct']:.0%}: <b>{_num(p['stop_pct_level'])}</b> ·
  {header['atr_mult']:g}×ATR: <b>{_num(p['stop_atr_level'])}</b> (-{_pct(p['stop_atr_pct'], False)})</dd>
 {past}
+{f"<dt>Kitörés-gyanú</dt><dd>{e(r.breakout)}</dd>" if r.breakout else ""}
 </dl>{flags}<ul class="heads">{heads}</ul></section>""")
 
     note = "".join(f"<li>{e(x)}</li>" for x in header["note"])
@@ -390,7 +423,9 @@ saját elmúlt {header['lookback']} napjától (0 = szokásos, +1 / −1 = szoka
 a nyíl az elmúlt {header['change_days']} nap változása. A „friss hírek” az utolsó kereskedési nap 15:30-a (New York)
 óta megjelent hírek, a reggeli futásnál ezek az éjszakai hírek. A trend az 50 és 200 napos átlaghoz méri az árat. A stop-szintek
 tájékoztatók: a mai záróárhoz számolt {header['stop_pct']:.0%}-os és a volatilitáshoz igazított
-({header['atr_mult']:g}×ATR) szint. Ha a hírek száma kevés, a hangulat nem megbízható.</p>
+({header['atr_mult']:g}×ATR) szint. Ha a hírek száma kevés, a hangulat nem megbízható.
+A „kitörés?” címke: az ársáv az elmúlt fél évhez képest szűk, és az ár a 20 napos csúcs közelében
+van. Gyakran hamis jelzés, a nagy mozgás iránya sem biztos.</p>
 <p>Adatforrás: árfolyam yfinance, hírek {e(header['news_source'])}. A múltbeli eredmény nem garancia
 a jövőre.</p></footer>
 </main></body></html>"""

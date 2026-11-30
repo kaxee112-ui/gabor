@@ -238,3 +238,38 @@ def test_capped_flag_wording():
     sent = {"label": "a szokásos körül", "fresh_label": "kevés friss hír", "reliable": False,
             "capped": True}
     assert "levághatta" in build_flags(price, sent, report_settings({}))[0]
+
+
+# -- kitörés-gyanú -------------------------------------------------------------
+
+def _squeeze_prices():
+    """250 nap erős kilengés, majd 30 nap nagyon szűk sáv a csúcs közelében."""
+    df = _prices(280, drift=0.0)
+    rng = np.random.default_rng(5)
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, 280)))
+    c[-30:] = c[-31] * (1 + rng.normal(0, 0.001, 30))
+    c[-30:] = np.maximum(c[-30:], c[-31] * 0.999)
+    c[-50:-30] = np.minimum(c[-50:-30], c[-31])   # előtte nincs magasabb csúcs
+    df["close"] = df["adj_close"] = df["open"] = c
+    return df
+
+
+def test_breakout_flags_squeeze_near_high_without_lookahead():
+    from tozsde.report.indicators import breakout_frame
+    df = _squeeze_prices()
+    b = breakout_frame(df)
+    assert b["signal"].iloc[-20:].any() and not b["signal"].iloc[:200].any()
+    assert breakout_frame(df.iloc[:260])["signal"].equals(b["signal"].iloc[:260])
+    sent = {"z": 1.5}
+    from tozsde.report.daily import breakout_reason
+    why = breakout_reason(df.loc[:b.index[b["signal"]][-1]], sent, report_settings({}))
+    assert breakout_reason(df.iloc[:200], sent, report_settings({})) is None
+    assert "szűkülő ársáv" in why and "pozitív hírhangulat" in why and "nincs megugró forgalom" in why
+
+
+def test_breakout_backtest_summary():
+    from tozsde.backtest.breakout import forward, summary
+    f = forward(_squeeze_prices(), 0.0025, report_settings({})["breakout"])
+    assert {"ret5", "up10", "signal"} <= set(f.columns) and f["ret10"].notna().all()
+    t = summary({"X": f})
+    assert t.loc["minden nap (véletlen)", "db"] == len(f)

@@ -33,6 +33,7 @@ DEFAULTS = {
     "band_width": 0.5,     # w: a sáv fél szélessége napi volatilitás-egységben
     "z_clip": 2.0,
     "top_n": 5,            # ennyi várható vesztes / nyertes
+    "min_news": 5,         # ennél kevesebb friss hír: "kevés hír" (az indoklásban ellene szól)
 }
 
 
@@ -82,30 +83,43 @@ def session_open(day: pd.Timestamp) -> pd.Timestamp:
 
 def estimate_one(row: dict[str, Any], st: dict[str, Any]) -> dict[str, Any] | None:
     """Egy részvény becslése. row: ticker, own, vol (évesített), fresh_z, z,
-    fresh_count, pre (nyitás előtti változás, tört, lehet NaN)."""
+    reliable, fresh_count, pre (nyitás előtti változás, tört, lehet NaN), trend."""
     vol_d = _f(row.get("vol")) / math.sqrt(252)
     if math.isnan(vol_d) or vol_d <= 0:
         return None
+    n = _f(row.get("fresh_count"))
+    n = 0 if math.isnan(n) else int(n)
     z = _f(row.get("fresh_z"))
     src = "friss hírek"
-    if math.isnan(z):
-        z, src = _f(row.get("z")), "hangulat"
+    if math.isnan(z) and row.get("reliable", True):
+        z, src = _f(row.get("z")), "hírhangulat"
     z = 0.0 if math.isnan(z) else max(-st["z_clip"], min(st["z_clip"], z))
     pre = _f(row.get("pre"))
     pre = 0.0 if math.isnan(pre) else pre
     center = pre + st["sent_weight"] * vol_d * z
     hw = st["band_width"] * vol_d
-    reasons = []
-    if z <= -0.5:
-        reasons.append(f"{src}: negatív ({int(_f(row.get('fresh_count')) or 0)} friss hír)")
-    elif z >= 0.5:
-        reasons.append(f"{src}: pozitív ({int(_f(row.get('fresh_count')) or 0)} friss hír)")
+    # tényezők: (szöveg, irány) +1 = felfelé, -1 = lefelé, 0 = bizonytalanság
+    f: list[tuple[str, int]] = []
+    if abs(z) >= 0.5:
+        f.append((f"{src} {'pozitív' if z > 0 else 'negatív'} ({n} friss hír)", 1 if z > 0 else -1))
+    else:
+        f.append(("gyenge hírhangulat", 0))
+    if n < st["min_news"]:
+        f.append((f"kevés friss hír ({n})", 0))
     if abs(pre) >= 0.003:
-        reasons.append(f"nyitás előtt {pre * 100:+.1f}%".replace(".", ","))
+        f.append((f"nyitás előtt {pre * 100:+.1f}%".replace(".", ","), 1 if pre > 0 else -1))
+    trend = row.get("trend")
+    if trend in ("emelkedő", "csökkenő"):
+        f.append((f"{trend} trend", 1 if trend == "emelkedő" else -1))
+    signal = abs(z) >= 0.5 or abs(pre) >= 0.003
+    d = 1 if center > 0 else -1
+    pro = [t for t, s in f if s == d]
+    con = [t for t, s in f if s != d]
+    reason = (f"Mellette: {', '.join(pro) or '–'} · Ellene: {', '.join(con) or '–'}" if signal
+              else "Nincs jelzés: " + ", ".join(t for t, s in f if s == 0))
     return {"ticker": row["ticker"], "own": bool(row.get("own")), "center": center,
-            "lo": center - hw, "hi": center + hw, "z": z, "pre": pre,
-            "fresh_count": int(_f(row.get("fresh_count")) or 0) if not math.isnan(_f(row.get("fresh_count"))) else 0,
-            "reason": ", ".join(reasons) or "nincs erős jel"}
+            "lo": center - hw, "hi": center + hw, "z": z, "pre": pre, "fresh_count": n,
+            "signal": signal, "reason": reason}
 
 
 def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
@@ -113,8 +127,8 @@ def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
     st = {**DEFAULTS, **(settings or {})}
     items = [e for e in (estimate_one(r, st) for r in rows) if e is not None]
     items.sort(key=lambda e: e["center"])
-    # csak ahol van valami jel (hangulat vagy nyitás előtti mozgás), a rendezés után
-    strong = [e for e in items if abs(e["z"]) >= 0.5 or abs(e["pre"]) >= 0.003]
+    # csak ahol van jel (hangulat vagy nyitás előtti mozgás); a többi "nincs jelzés"
+    strong = [e for e in items if e["signal"]]
     n = int(st["top_n"])
     losers = [e for e in strong if e["center"] < 0][:n]
     winners = [e for e in reversed(strong) if e["center"] > 0][:n]
@@ -125,6 +139,7 @@ def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
         "created_at": now.tz_convert(NY).isoformat(),
         "before_open": bool(now < session_open(target)),
         "losers": losers, "winners": winners, "all": items,
+        "no_signal": [e["ticker"] for e in items if not e["signal"]],
         "summary": {"mean_z": sum(zs) / len(zs) if zs else math.nan,
                     "news": sum(e["fresh_count"] for e in items), "tickers": len(items)},
     }

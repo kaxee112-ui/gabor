@@ -78,6 +78,7 @@ class Dashboard:
                 pass
             rows = [{"ticker": r.ticker, "own": r.own, "vol": r.price.get("vol"),
                      "fresh_z": r.sentiment.get("fresh_z"), "z": r.sentiment.get("z"),
+                     "reliable": r.sentiment.get("reliable"), "trend": r.price.get("trend"),
                      "fresh_count": r.sentiment.get("fresh_count"), "pre": pre.get(r.ticker)}
                     for r in reports if not r.error]
             est = make_estimates(rows, pd.Timestamp.now(tz=NY), self.dash.get("estimate"))
@@ -121,7 +122,7 @@ class Dashboard:
                 actual = {t: v["chg"] for t, v in mv.get("current", {}).items()}
             out["estimate"] = {"target_date": day, "created_at": est.get("created_at"),
                                "before_open": est.get("before_open"),
-                               "summary": est.get("summary"),
+                               "summary": est.get("summary"), "no_signal": est.get("no_signal", []),
                                "losers": compare({"losers": est.get("losers", [])}, actual),
                                "winners": compare({"winners": est.get("winners", [])}, actual)}
         else:

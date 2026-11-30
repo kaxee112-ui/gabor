@@ -213,3 +213,30 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_learn_slowly_from_closed_days_only(tmp_path):
+    from tozsde.dashboard.estimates import learn
+    st = EstimateStore(tmp_path)
+    days = pd.bdate_range("2026-11-02", periods=10)
+    rng = np.random.default_rng(0)
+    rets = {}
+    for d in days:
+        items = []
+        for t in ["AAA", "BBB", "CCC", "DDD"]:
+            pre, z = rng.normal(0, 0.01), rng.normal(0, 1)
+            items.append({"ticker": t, "pre": pre, "z": z, "vol_d": 0.02})
+            rets.setdefault(t, []).append(0.5 * pre + 0.5 * 0.02 * z)   # valódi: b = 0,5, k = 0,5
+        st.save_first({"target_date": f"{d:%Y-%m-%d}", "before_open": True, "all": items})
+    r = pd.DataFrame(rets, index=days)
+    daily = pd.concat([pd.DataFrame(100.0, index=[days[0] - pd.Timedelta(days=3)], columns=r.columns),
+                       100 * (1 + r).cumprod()])
+    w = learn(st, daily, ts("2026-11-13 17:00"))          # mind a 10 nap lezárt
+    assert w["days"] == 10
+    assert w["sent_weight"] == pytest.approx(0.25 + (0.5 - 0.25) / 3)   # 10 / (10 + 20) arányban mozdul
+    assert w["pre_weight"] == pytest.approx(1.0 + (0.5 - 1.0) / 3)
+    assert learn(st, daily, ts("2026-11-13 12:00"))["days"] == 9          # a mai még nem zárt: nem tanul belőle
+    assert learn(st, daily, ts("2026-11-05 17:00"))["sent_weight"] == 0.25  # 4 nap, 5-nél kevesebb nap: alapsúly
+    est = make_estimates(rows(), ts("2026-11-15 12:00"), w)
+    e = est["all"][0]
+    assert e["center"] == pytest.approx(w["pre_weight"] * e["pre"] + w["sent_weight"] * e["vol_d"] * e["z"])

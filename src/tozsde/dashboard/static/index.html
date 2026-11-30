@@ -169,6 +169,8 @@ function render(o){
   let info=`Célnap: ${e.target_date||"–"}`;
   if(e.created_at){const c=new Date(e.created_at);info+=` · mentve: ${c.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(e.before_open?" (nyitás előtt)":" (nyitás után, a találati arányba nem számít)")}
   if(st.state==="készül")info+=" · "+st.message; if(st.state==="hiba")info+=" · "+st.message;
+  const L=e.learned;if(L&&L.base)info+=L.days<5?` · Tanulás: ${L.days} lezárt nap, legalább 5 kell, addig az alapsúlyok`
+    :` · Tanult súlyok ${L.days} lezárt napból: hangulat ${fmt(L.base.sent_weight,2)}→${fmt(L.sent_weight,2)}, nyitás előtti mozgás ${fmt(L.base.pre_weight,2)}→${fmt(L.pre_weight,2)}`;
   if(e.no_signal&&e.no_signal.length)info+=` · Nincs jelzés (gyenge hangulat vagy kevés hír): ${e.no_signal.length} részvény`;
   document.getElementById("estinfo1").textContent=info;document.getElementById("estinfo2").textContent=info;
   document.getElementById("elosers").innerHTML=estTable(e.losers);document.getElementById("ewinners").innerHTML=estTable(e.winners);
@@ -179,7 +181,7 @@ function render(o){
   document.getElementById("gnews").textContent=sm.news==null?"–":sm.news;
   document.getElementById("gnewsl").textContent=sm.tickers?`${sm.tickers} részvényre, a becsléskor`:"";
   const h=o.hit||{};const hr=(id,x)=>{document.getElementById(id).textContent=x&&x.rate!=null?Math.round(x.rate*100)+"%":"–";
-    document.getElementById(id+"l").textContent=x&&x.total?`${x.hits}/${x.total}, tévedés ${fmt(x.mean_error*100,1)} pont`:"még nincs lezárt becslés"};
+    document.getElementById(id+"l").textContent=x&&x.total?`${x.hits}/${x.total}, tévedés ${fmt(x.mean_error*100,1)} pont`+(x.base_error!=null&&Math.abs(x.base_error-x.mean_error)>1e-9?` (tanulás nélkül ${fmt(x.base_error*100,1)})`:""):"még nincs lezárt becslés"};
   hr("ghd",h.day);hr("ghw",h.week);hr("gha",h.all);
   if(h.day&&h.day.day)document.getElementById("ghdl").textContent+=` (${h.day.day.slice(5).replace("-",".")}.)`;
 }

@@ -9,7 +9,7 @@ import pytest
 
 from tozsde.config import load_config
 from tozsde.data import FinnhubNewsProvider
-from tozsde.nlp import (CachedSentimentModel, FinBertModel, SentimentModel, VaderModel,
+from tozsde.nlp import (CachedSentimentModel, SentimentModel, VaderModel,
                         add_decision_time, align_news_to_bars, build_sentiment_features,
                         daily_sentiment, news_text, score_news, sentiment_model_from_config)
 
@@ -210,35 +210,6 @@ def test_cache_separates_models(tmp_path):
     assert CachedSentimentModel(Other(), tmp_path).score(["good"]).tolist() == [0.3]
 
 
-def test_finbert_score_is_pos_minus_neg_with_fake_backend():
-    m = FinBertModel(batch_size=2)
-    m._model = object()                                   # betöltés kihagyása
-    m._labels = {0: "positive", 1: "negative", 2: "neutral"}
-    batches = []
-
-    def fake_probs(batch):
-        batches.append(list(batch))
-        return np.array([[0.7, 0.1, 0.2] if "up" in t else [0.1, 0.8, 0.1] for t in batch])
-    m._probs = fake_probs
-    s = m.score(["shares up", "", "shares down", "up again"])
-    np.testing.assert_allclose(s, [0.6, 0.0, -0.7, 0.6])
-    # üres szöveg nem megy a modellbe; hossz szerint rendezve kötegel, a sorrend mégis marad
-    assert batches == [["up again", "shares up"], ["shares down"]]
-
-
-def test_finbert_missing_dependency_message(monkeypatch):
-    import builtins
-    real_import = builtins.__import__
-
-    def no_torch(name, *a, **k):
-        if name in ("torch", "transformers"):
-            raise ImportError(name)
-        return real_import(name, *a, **k)
-    monkeypatch.setattr(builtins, "__import__", no_torch)
-    with pytest.raises(ImportError, match="finbert"):
-        FinBertModel().score(["hello"])
-
-
 @pytest.fixture(scope="module")
 def vader():
     m = VaderModel()
@@ -281,7 +252,6 @@ def test_model_factory(tmp_path):
     cfg = {"nlp": {"model": "vader"}, "data": {"cache_dir": str(tmp_path)}}
     m = sentiment_model_from_config(cfg)
     assert isinstance(m, CachedSentimentModel) and isinstance(m.model, VaderModel)
-    assert isinstance(sentiment_model_from_config(cfg, "finbert", use_cache=False), FinBertModel)
     with pytest.raises(ValueError):
         sentiment_model_from_config(cfg, "gpt")
 

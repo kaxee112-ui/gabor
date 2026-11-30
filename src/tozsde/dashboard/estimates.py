@@ -44,9 +44,18 @@ def _f(x: Any) -> float:
     return v
 
 
+# NYSE zárva (teljes nap). Évente bővíteni: nyse.com/markets/hours-calendars
+HOLIDAYS = {
+    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19",
+    "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18",
+    "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+}
+
+
 def is_trading_day(d: pd.Timestamp) -> bool:
-    """Hétköznap = kereskedési nap (az amerikai ünnepnapokat nem ismeri)."""
-    return d.weekday() < 5
+    """Hétköznap, és nem amerikai tőzsdei ünnepnap."""
+    return d.weekday() < 5 and f"{d:%Y-%m-%d}" not in HOLIDAYS
 
 
 def target_session(now: pd.Timestamp) -> pd.Timestamp:

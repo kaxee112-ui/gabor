@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 class CachedSentimentModel(SentimentModel):
     def __init__(self, model: SentimentModel, cache_dir: str | Path, chunk_size: int = 1000):
         self.model = model
-        # Lassú modellnél (FinBERT, CPU) részletekben pontoz és ment: megszakítás
+        # Részletekben pontoz és ment: megszakítás
         # után a már kész pontszámok megmaradnak, és látszik a haladás.
         self.chunk_size = max(1, int(chunk_size))
         self.name = model.name

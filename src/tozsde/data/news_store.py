@@ -23,7 +23,7 @@ from typing import Any
 
 import pandas as pd
 
-from .base import NEWS_COLUMNS, NewsProvider
+from .base import NEWS_COLUMNS
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ class NewsStore:
     refetch_days: a tár végéből ennyi napot mindig újra lekér.
     """
 
-    def __init__(self, provider: NewsProvider, store_dir: str | Path, name: str = "finnhub",
+    def __init__(self, provider, store_dir: str | Path, name: str = "finnhub",
                  timezone: str = "America/New_York", keep_days: int = 400,
                  refetch_days: int = 1, seed_dir: str | Path | None = None):
         if hasattr(provider, "cache"):

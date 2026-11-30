@@ -34,7 +34,7 @@ def load_env(path: str | Path = DEFAULT_ENV_FILE) -> bool:
 
 
 def get_secret(name: str, env_file: str | Path | None = None) -> str | None:
-    """API kulcs környezeti változóból (pl. ALPHAVANTAGE_API_KEY). Sosem a kódban.
+    """API kulcs környezeti változóból (pl. FINNHUB_API_KEY). Sosem a kódban.
 
     Első híváskor betölti a projekt gyökerében lévő .env fájlt (ha van).
     Üres string esetén None-t ad vissza, hogy a hívó egyértelműen jelezhesse a hiányt.

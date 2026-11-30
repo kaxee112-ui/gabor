@@ -9,11 +9,11 @@
 ```
 tozsde/
 ├── config/settings.yaml      # minden paraméter (tickerek, költségek, validáció)
-├── .env.example              # API kulcsok helye (FINNHUB_API_KEY, ALPHAVANTAGE_API_KEY)
+├── .env.example              # API kulcsok helye (FINNHUB_API_KEY)
 ├── src/tozsde/
 │   ├── config.py             # konfiguráció és titkok betöltése
-│   ├── data/                 # yfinance árfolyam, Finnhub / AV hírek, cache   ✅ kész
-│   ├── nlp/                  # VADER / FinBERT hangulat, napi illesztés (merge_asof) ✅ kész
+│   ├── data/                 # yfinance árfolyam, Finnhub hírek, cache        ✅ kész
+│   ├── nlp/                  # VADER hangulat, napi illesztés (merge_asof) ✅ kész
 │   ├── portfolio/            # egyenlő / inverz vol súly, vol-target méretezés ✅ kész
 │   ├── risk/                 # stop-loss, take-profit, limitek, DD-vészfék   ✅ kész
 │   ├── backtest/             # motor, hangulat-stratégia, költségek, CLI        ✅ kész
@@ -40,7 +40,7 @@ tozsde/
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"          # FinBERT-hez: pip install -e ".[dev,finbert]"
+pip install -e ".[dev]"
 cp .env.example .env             # és írd be a Finnhub kulcsot
 pytest
 ```
@@ -63,11 +63,8 @@ news = news_provider_from_config(cfg).get_news("AAPL", "2024-01-01")
 
 * A napi bar időbélyege a **zárás** (16:00 New York), a le nem zárult bar eldobva.
 * A hír `published_at`-je a tényleges publikálási idő, tz-aware.
-* **Hírforrás** (`data.news.provider`):
-  * `finnhub` (alapértelmezett): ingyenes kulccsal megy, kb. 1 év múlt, 60 lekérés/perc,
-    az időbélyeg egyértelmű UTC Unix idő. Kulcs: https://finnhub.io/register → `FINNHUB_API_KEY`.
-  * `alphavantage`: a NEWS_SENTIMENT 2026 óta csak **prémium** kulccsal ad hírt; az ingyenes
-    kulcs "premium endpoint" választ kap (`PremiumEndpointError`).
+* **Hírforrás**: Finnhub, ingyenes kulccsal, kb. 1 év múlt, 60 lekérés/perc,
+  az időbélyeg egyértelmű UTC Unix idő. Kulcs: https://finnhub.io/register → `FINNHUB_API_KEY`.
 * Minden letöltés a `data_cache/`-be kerül. Lezárt időszak soha nem töltődik le
   újra, nyitott időszak 12 h (ár) / 24 h (hír) után. Hibás vagy kvótaüzenetes válasz nem kerül cache-be.
 * A parancssori letöltőben egy ticker hibája nem állítja le a többit; kvóta- vagy
@@ -76,23 +73,8 @@ news = news_provider_from_config(cfg).get_news("AAPL", "2024-01-01")
 ## Hír-hangulat (NLP)
 
 ```bash
-python -m tozsde.nlp                    # VADER (gyors), a config tickereire
-pip install -e ".[finbert]"             # egyszer, ha FinBERT-et is szeretnél (~1-2 GB)
-python -m tozsde.nlp --model finbert    # pontosabb, CPU-n lassabb; első futáskor letölti a modellt
+python -m tozsde.nlp                    # VADER, a config tickereire
 ```
-
-FinBERT telepítése Windowson, csak CPU-s torch-csal (kisebb, nem kell videokártya):
-
-```bash
-.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-.venv\Scripts\python.exe -m pip install -e ".[finbert]"
-```
-
-* Az első FinBERT-futás minden hírt pontoz (kb. 1 év, 2 ticker, ~40 ezer hír: CPU-n
-  akár fél-egy óra). 1000 hírenként ment és kiírja, mennyi van még hátra; megszakítás
-  után onnan folytatja. A következő futások már a cache-ből olvasnak.
-* Összevetés: `python -m tozsde.backtest --model finbert` és
-  `python -m tozsde.validation --model finbert`, ugyanazokkal a szabályokkal, mint VADER-rel.
 
 Tickerenként a `data_cache/sentiment_daily_<TICKER>_<modell>.csv` fájlba írja a napi táblát,
 és kiírja az utolsó napokat. Oszlopok:
@@ -117,8 +99,8 @@ Look-ahead védelem (`nlp/align.py`):
   „semleges hangulat”, hanem hiányzó adat.
 
 Modellek: a **VADER** általános szótár, ezért kapott egy rövid pénzügyi kiegészítést (upgrade,
-downgrade, miss, beat...; `nlp.vader.finance_lexicon`). A **FinBERT** pénzügyi hírekre tanított,
-pontszáma P(pozitív) - P(negatív). Minden hír pontszáma cache-be kerül (`data_cache/sentiment_*.pkl`),
+downgrade, miss, beat...; `nlp.vader.finance_lexicon`). A FinBERT-et kipróbáltuk, de nem
+hozott előnyt a tartáshoz képest, ezért kikerült. Minden hír pontszáma cache-be kerül (`data_cache/sentiment_*.pkl`),
 így egy hírt csak egyszer kell pontozni.
 
 ## Backtest
@@ -126,7 +108,6 @@ pontszáma P(pozitív) - P(negatív). Minden hír pontszáma cache-be kerül (`d
 ```bash
 python -m tozsde.backtest                  # hír-hangulat stratégia vs. "mindig long"
 python -m tozsde.backtest --tickers AAPL   # csak egy ticker
-python -m tozsde.backtest --model finbert  # FinBERT-hangulattal
 ```
 
 Kiírja a két stratégia mutatóit egymás mellett (nettó és költség előtti hozam, CAGR, **Sharpe,
@@ -140,7 +121,7 @@ A rövid tőzsdei múltú papírok (pl. a 2026 júniusában bevezetett SPCX) ebb
 
 **Tickerek**: a config `data.tickers` listája az 50 legnagyobb amerikai cég (2026. november) +
 RBLX. A `data.own_tickers` Gábor saját részvényei („saját” címke): TSLA, SPCX, RBLX, NVDA.
-Teljes futás: `run_multi.cmd` (letöltés + VADER), FinBERT-tel: `run_multi.cmd finbert`.
+Teljes futás: `run_multi.cmd` (letöltés + VADER backtest + walk-forward).
 Az első hírletöltés 51 tickerre a Finnhub ingyenes kerete (60 lekérés/perc) miatt több óra,
 utána a cache-ből megy.
 
@@ -185,7 +166,7 @@ Minden szakaszban:
 A végeredmény az összefűzött teszt szakaszoké (out-of-sample), a "mindig long"-gal összevetve.
 Kiírja szakaszonként a választott paramétert, a tanuló és a teszt Sharpe-ot (ha a teszt sokkal
 rosszabb, az overfitting jele), és hogy hány szakaszban verte a viszonyítási alapot. Kimenet:
-`data_cache/walkforward_folds_<modell>.csv`, `walkforward_oos_returns_<modell>.csv` (modell = vader / finbert). A teszt azt is ellenőrzi,
+`data_cache/walkforward_folds_<modell>.csv`, `walkforward_oos_returns_<modell>.csv` (modell = vader). A teszt azt is ellenőrzi,
 hogy a tanuló futások soha nem látják a teszt szakasz adatát.
 
 Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez.
@@ -193,8 +174,7 @@ Kb. 1 év hírből csak 3 szakasz fér ki: ez kevés a biztos következtetéshez
 ## Hangulat mint vészfék
 
 ```bash
-python -m tozsde.backtest.brake                  # VADER és FinBERT, a config tickerei
-python -m tozsde.backtest.brake --models vader   # csak VADER
+python -m tozsde.backtest.brake                  # VADER, a config tickerei
 ```
 
 Windows-on egyszerűbb: dupla katt a `run_brake.cmd`-re (kimenet: `eredmenyek\6_veszfek.txt`).
@@ -244,8 +224,8 @@ futás (pl. Windows Feladatütemező) nincs beállítva.
 ## Ütemterv
 
 1. ✅ Alap fájlstruktúra
-2. ✅ Adatgyűjtő modul (yfinance árfolyam, Finnhub / Alpha Vantage hírek, cache)
-3. ✅ NLP modul (VADER, FinBERT) + look-ahead tesztek
+2. ✅ Adatgyűjtő modul (yfinance árfolyam, Finnhub hírek, cache)
+3. ✅ NLP modul (VADER) + look-ahead tesztek
 4. ✅ Backtest motor (portfólió + kockázatkezelés beillesztve)
 5. ✅ Walk-forward értékelés és riport
 6. ✅ Hangulat mint vészfék (`python -m tozsde.backtest.brake`)

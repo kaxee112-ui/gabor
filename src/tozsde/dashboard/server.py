@@ -21,7 +21,7 @@ import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config, own_tickers
 from . import live
-from .estimates import EstimateStore, compare, hit_rate, make_estimates, session_open, target_session
+from .estimates import EstimateStore, compare, is_trading_day, hit_rate, make_estimates, session_open, target_session
 
 STATIC = Path(__file__).parent / "static"
 NY = live.NY
@@ -90,7 +90,7 @@ class Dashboard:
         egyébként a következő kereskedési napé."""
         n = now.tz_convert(NY)
         today = n.normalize().tz_localize(None)
-        if n.weekday() < 5 and n >= session_open(today) and self.store.load(f"{today:%Y-%m-%d}"):
+        if is_trading_day(n) and n >= session_open(today) and self.store.load(f"{today:%Y-%m-%d}"):
             return f"{today:%Y-%m-%d}"
         return f"{target_session(now):%Y-%m-%d}"
 

@@ -3,7 +3,6 @@
     python -m tozsde.report                  # config tickerei, VADER
     python -m tozsde.report --open           # utána megnyitja a böngészőben
     python -m tozsde.report --tickers AAPL MSFT
-    python -m tozsde.report --model finbert
 
 Kimenet: jelentesek/jelentes_<dátum>.html (böngészőben olvasható) és .txt,
 valamint a rövid szöveges változat a képernyőre. Csak az új híreket tölti le

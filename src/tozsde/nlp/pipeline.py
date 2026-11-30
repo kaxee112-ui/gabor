@@ -13,7 +13,7 @@ from .base import SentimentModel
 from .cache import CachedSentimentModel
 from .quality import flag_news_quality
 
-MODELS = ("vader", "finbert")
+MODELS = ("vader",)
 
 
 def news_text(news: pd.DataFrame, fields: Sequence[str] = ("headline", "summary")) -> pd.Series:
@@ -43,9 +43,6 @@ def sentiment_model_from_config(cfg: dict[str, Any], model: str | None = None,
     if name == "vader":
         from .vader import VaderModel
         m: SentimentModel = VaderModel(**n.get("vader", {}))
-    elif name == "finbert":
-        from .finbert import FinBertModel
-        m = FinBertModel(**n.get("finbert", {}))
     else:
         raise ValueError(f"Ismeretlen NLP modell: {name!r}. Lehetséges: {', '.join(MODELS)}")
     if use_cache if use_cache is not None else n.get("cache_scores", True):

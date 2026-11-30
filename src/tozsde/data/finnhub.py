@@ -24,7 +24,7 @@ from typing import Any
 import pandas as pd
 
 from ..config import get_secret
-from .base import (NEWS_COLUMNS, AccessDeniedError, DataSourceError, NewsProvider,
+from .base import (NEWS_COLUMNS, AccessDeniedError, DataSourceError,
                    RateLimitError)
 from .cache import DataCache, is_closed_period
 
@@ -54,7 +54,7 @@ class FinnhubAccessError(FinnhubError, AccessDeniedError):
     """HTTP 401/403: hiányzó, hibás vagy nem jogosult kulcs."""
 
 
-class FinnhubNewsProvider(NewsProvider):
+class FinnhubNewsProvider:
     """Ticker-specifikus hírek pontos (UTC) publikálási idővel."""
 
     def __init__(self, api_key: str | None = None,

@@ -1,20 +1,28 @@
 # Központi beállítások. Minden modul innen olvas, kódban nincs "mágikus szám".
 data:
-  # Az 50 legnagyobb amerikai cég piaci kapitalizáció szerint (2026. november,
-  # marketcapwatch.com), plusz Gábor saját részvényei közül ami nincs benne (RBLX).
+  # A 81 legnagyobb amerikai cég piaci kapitalizáció szerint (finhacker.cz, 2026-11-27),
+  # plusz RBLX (saját), plusz 18 friss tőzsdei bevezetés (2025. dec. - 2026. aug.,
+  # tickerlaunch.com / stocktitan.net, a legnagyobb kibocsátások). Összesen 100.
   # Yahoo-jelölés: BRK-B (a Finnhub hírekhez a kód BRK.B-re fordítja).
-  # A rövid múltú papírok (SPCX: tőzsdén 2026-06-12 óta, ANT) a közös
-  # backtestből automatikusan kimaradnak (lásd backtest.min_history_days),
-  # a letöltés és a napi jelentés viszont tartalmazza őket.
+  # A rövid múltú papírok (friss bevezetések) a közös backtestből automatikusan
+  # kimaradnak (lásd backtest.min_history_days), a letöltés és a napi jelentés
+  # viszont tartalmazza őket.
   tickers: ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "SPCX", "META", "TSLA", "AVGO", "LLY",
             "BRK-B", "ANT", "WMT", "JPM", "V", "MU", "AMD", "JNJ", "XOM", "MA",
             "ABBV", "COST", "KO", "PLTR", "CVX", "PG", "CSCO", "HD", "MRK", "BAC",
             "GE", "ORCL", "UNH", "INTC", "PANW", "PM", "RTX", "MS", "TXN", "CAT",
             "AMGN", "AMAT", "TMO", "NFLX", "WFC", "GS", "LRCX", "IBM", "CRWD", "ANET",
-            "RBLX"]
-  # Gábor saját részvényei ("saját" címke): a jelentések ezeket kiemelhetik.
-  # Mindegyiknek szerepelnie kell a tickers listában is (teszt ellenőrzi).
+            "GILD", "DIS", "AXP", "DELL", "MCD", "PEP", "VZ", "GEV", "QCOM", "C",
+            "ABT", "APH", "KLAC", "WELL", "TMUS", "BLK", "NEE", "UNP", "DE", "ADI",
+            "CRM", "PFE", "SCHW", "COP", "DHR", "TJX", "T", "BX", "ISRG", "LMT",
+            "PGR", "RBLX",
+            "MDLN", "CBRS", "MAIR", "FRVO", "QNT", "FPS", "ARXS", "CSQR", "XE", "JMKE",
+            "JAN", "EQPT", "PBLS", "AADX", "KLRA", "EROC", "MMED", "MWH"]
   own_tickers: ["TSLA", "SPCX", "RBLX", "NVDA"]
+  # Friss tőzsdei bevezetések ("friss" címke), az elmúlt kb. 12 hónapból.
+  # Mindegyiknek szerepelnie kell a tickers listában is (teszt ellenőrzi).
+  new_tickers: ["ANT", "SPCX", "MDLN", "CBRS", "MAIR", "FRVO", "QNT", "FPS", "ARXS", "CSQR",
+                "XE", "JMKE", "JAN", "EQPT", "PBLS", "AADX", "KLRA", "EROC", "MMED", "MWH"]
   start: "2018-01-01"
   end: null              # null = mai nap
   interval: "1d"

@@ -20,7 +20,7 @@ import pandas as pd
 
 from ..backtest import strategy_from_config
 from ..backtest.__main__ import model_tag
-from ..config import PROJECT_ROOT, load_config, own_tickers
+from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
 from ..data import NewsStore, news_provider_from_config, price_provider_from_config
 from ..nlp import build_sentiment_features, sentiment_model_from_config
 from ..nlp.pipeline import MODELS, score_news
@@ -43,6 +43,7 @@ def collect_reports(cfg: dict, tickers: list[str], now: pd.Timestamp,
     d = cfg["data"]
     rs = report_settings(cfg)
     own = own_tickers(cfg)
+    new = new_tickers(cfg)
     tz = d["timezone"]
     cache_dir = _abs(d.get("cache_dir", "data_cache"))
     model = sentiment_model_from_config(cfg, model_name)
@@ -66,12 +67,13 @@ def collect_reports(cfg: dict, tickers: list[str], now: pd.Timestamp,
             scored = score_news(news, model, text_fields)
             r = build_ticker_report(t, prices, feat, scored, strategy, now, cfg,
                                     past.get(t.upper()))
-            r.own = t.upper() in own
+            r.own, r.new = t.upper() in own, t.upper() in new
             reports.append(r)
             print(f"[jelentés] {t}: kész ({len(news)} hír az elmúlt {rs['news_days']} napból)")
         except Exception as e:  # noqa: BLE001 - egy ticker hibája ne állítsa le a többit
             print(f"[jelentés] {t}: HIBA: {e}")
-            reports.append(TickerReport(t, {}, {}, error=str(e), own=t.upper() in own))
+            reports.append(TickerReport(t, {}, {}, error=str(e), own=t.upper() in own,
+                                         new=t.upper() in new))
     return reports, model, strategy, news_name
 
 

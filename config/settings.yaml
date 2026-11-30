@@ -176,3 +176,4 @@ dashboard:
     band_width: 0.5      # a becsült sáv fél szélessége (napi volatilitás-egységben)
     z_clip: 2.0
     top_n: 5             # ennyi várható vesztes és nyertes
+    min_news: 5          # ennél kevesebb friss hír: az indoklásban „kevés friss hír”

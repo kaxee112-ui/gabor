@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tozsde.dashboard.estimates import DEFAULTS, estimate_one
 from tozsde.dashboard import (EstimateStore, compare, hit_rate, make_estimates, market_state,
                               movers, premarket, target_session)
 from tozsde.dashboard import live, server
@@ -58,7 +59,8 @@ def test_make_estimates_bands_and_order():
     # közép = -1% + 0.25 * 1% * (-2) = -1.5%, sáv ±0.5%
     assert a["center"] == pytest.approx(-0.015, abs=1e-4)
     assert a["lo"] == pytest.approx(-0.020, abs=1e-4) and a["hi"] == pytest.approx(-0.010, abs=1e-4)
-    assert "negatív" in a["reason"] and "nyitás előtt" in a["reason"]
+    assert a["reason"].startswith("Mellette: friss hírek negatív") and "nyitás előtt" in a["reason"]
+    assert est["no_signal"] == ["CCC"]
     assert est["winners"][0]["own"] is True
     assert len(est["all"]) == 3
 
@@ -70,6 +72,18 @@ def test_make_estimates_picks_strongest_first():
     est = make_estimates(rs, ts("2026-11-29 12:00"), {"top_n": 2})
     assert [e["ticker"] for e in est["losers"]] == ["T2", "T4"]
     assert [e["ticker"] for e in est["winners"]] == ["T3", "T6"]   # T5 (z 0,2) nem jel
+
+
+def test_reason_and_no_signal():
+    vol = 0.01 * math.sqrt(252)
+    st = {**DEFAULTS}
+    e = estimate_one({"ticker": "X", "vol": vol, "fresh_z": 1.2, "fresh_count": 9,
+                      "pre": -0.001, "trend": "csökkenő"}, st)
+    assert e["signal"] and e["reason"] == "Mellette: friss hírek pozitív (9 friss hír) · Ellene: csökkenő trend"
+    # kevés hír, nem megbízható régi hangulat: nincs jelzés
+    e = estimate_one({"ticker": "Y", "vol": vol, "fresh_z": None, "z": 2.0, "reliable": False,
+                      "fresh_count": 2}, st)
+    assert not e["signal"] and e["reason"] == "Nincs jelzés: gyenge hírhangulat, kevés friss hír (2)"
 
 
 def test_store_keeps_first_estimate(tmp_path):

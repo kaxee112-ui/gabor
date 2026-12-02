@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .indicators import _price, breakout_frame, price_indicators
+from .indicators import CANDLES, _price, breakout_frame, candle_patterns, price_indicators
 
 DEFAULTS: dict[str, Any] = {
     "news_days": 150,          # ennyi naptári nap hír kell a hangulat z-pontszámához
@@ -65,6 +65,7 @@ class TickerReport:
     own: bool = False   # Gábor saját részvénye (data.own_tickers)
     new: bool = False   # friss tőzsdei bevezetés (data.new_tickers)
     breakout: str | None = None   # kitörés-gyanú indoklása, ha fennáll
+    candles: str | None = None    # az utolsó lezárt nap gyertyaalakzatai, tájékoztató
 
 
 def sentiment_label(z: float, hi: float, lo: float) -> str:
@@ -185,6 +186,12 @@ def breakout_reason(prices: pd.DataFrame, sent: dict[str, Any], rs: dict[str, An
     return f"Mellette: {', '.join(pro)} · Ellene: {', '.join(con) or '–'}"
 
 
+def candle_text(prices: pd.DataFrame) -> str | None:
+    last = candle_patterns(prices).iloc[-1]
+    names = [f"{k} {'↑' if CANDLES[k] > 0 else '↓'}" for k in CANDLES if last[k]]
+    return ", ".join(names) or None
+
+
 def build_ticker_report(ticker: str, prices: pd.DataFrame, feat: pd.DataFrame,
                         scored: pd.DataFrame, strategy, now: pd.Timestamp,
                         cfg: dict[str, Any], past: dict[str, Any] | None = None) -> TickerReport:
@@ -201,7 +208,7 @@ def build_ticker_report(ticker: str, prices: pd.DataFrame, feat: pd.DataFrame,
     since = feat["decision_time"].iloc[-2] if len(feat) > 1 else feat["decision_time"].iloc[-1]
     heads = pick_headlines(scored, since, now, int(rs["headlines"]))
     return TickerReport(ticker, price, sent, heads, build_flags(price, sent, rs), past,
-                        breakout=breakout_reason(prices, sent, rs))
+                        breakout=breakout_reason(prices, sent, rs), candles=candle_text(prices))
 
 
 def order_reports(reports: list[TickerReport]) -> list[TickerReport]:
@@ -295,6 +302,8 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
             L.append(f"    + {h['headline'][:110]} ({h['source']})")
         if r.breakout:
             L.append(f"  Kitörés-gyanú: {r.breakout}")
+        if r.candles:
+            L.append(f"  Gyertyaalakzat (tájékoztató): {r.candles}")
         if r.flags:
             L.append("  Figyelendő: " + "; ".join(r.flags))
         L.append("")
@@ -399,6 +408,7 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
  {header['atr_mult']:g}×ATR: <b>{_num(p['stop_atr_level'])}</b> (-{_pct(p['stop_atr_pct'], False)})</dd>
 {past}
 {f"<dt>Kitörés-gyanú</dt><dd>{e(r.breakout)}</dd>" if r.breakout else ""}
+{f"<dt>Gyertyaalakzat</dt><dd>{e(r.candles)} (tájékoztató)</dd>" if r.candles else ""}
 </dl>{flags}<ul class="heads">{heads}</ul></section>""")
 
     note = "".join(f"<li>{e(x)}</li>" for x in header["note"])

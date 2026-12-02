@@ -273,3 +273,15 @@ def test_breakout_backtest_summary():
     assert {"ret5", "up10", "signal"} <= set(f.columns) and f["ret10"].notna().all()
     t = summary({"X": f})
     assert t.loc["minden nap (véletlen)", "db"] == len(f)
+
+
+def test_candle_patterns_no_lookahead_and_backtest():
+    from tozsde.backtest.candles import forward, summary
+    from tozsde.report.indicators import candle_patterns
+    df = _prices(400)
+    df.loc[df.index[-3:], ["open", "close"]] = [[100, 90], [89, 89.5], [90, 97]]  # hajnalcsillag
+    df.loc[df.index[-23:-3], "close"] = 110
+    f = candle_patterns(df)
+    assert candle_patterns(df.iloc[:300]).equals(f.iloc[:300])
+    t = summary({"X": forward(df, 0.0025)})
+    assert t.loc["minden nap (véletlen)", "db"] == len(df) - 5

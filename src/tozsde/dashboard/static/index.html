@@ -92,6 +92,7 @@ svg{display:block;width:100%;height:auto}
     <section class="box"><h3>Várható nyertesek<span class="estbadge">BECSLÉS</span></h3><div class="small" id="estinfo2"></div><div class="tscroll" id="ewinners"></div></section>
   </div>
   <section class="box" style="margin-top:10px"><h3>Kitörés-gyanús részvények<span class="estbadge">FIGYELMEZTETÉS</span></h3><div class="small">Szűk ársáv az elmúlt fél évhez képest, és az ár a 20 napos csúcs közelében (a legutolsó zárásig). Gyakran hamis jelzés, a nagy mozgás iránya sem biztos. A próba (80 részvény, 2018 óta, költségekkel) szerint a jelölés után 10 nappal átlagosan nem volt jobb a hozam, mint egy véletlen napon (+0,2% vs +0,6%).</div><div class="tscroll" id="brk"></div></section>
+  <section class="box" style="margin-top:10px"><h3>Gyertyaalakzatok<span class="estbadge">TÁJÉKOZTATÓ</span></h3><div class="small" id="cdlnote">Az utolsó lezárt nap japán gyertyaalakzatai és EMA20/50 keresztezései (↑ emelkedést, ↓ esést „jósol” a szakirodalom). A próba (80 részvény, 2018 óta, költségekkel) szerint egyik sem ad megbízható előnyt: a véletlen naphoz képest 5 nap alatt jellemzően ±0,3%-on belül, és sok esést jósló alakzat után inkább emelkedett az ár. A legstabilabb a bikás harami (+0,3% mindkét időszakban), de ez is kicsi.</div><div class="tscroll" id="cdl"></div></section>
   <div class="warn"><b>Tájékoztató becslés, nem megbízható előrejelzés.</b> A korábbi tesztek szerint a hírekből nem jött ki kimutatható előny. Ez nem vételi vagy eladási jelzés. Az árak ingyenes forrásból jönnek, kb. 15 perc késéssel.</div>
 </div>
 
@@ -168,6 +169,7 @@ function render(o){
   document.getElementById("fallers").innerHTML=moveTable(add(mv.fallers)).replace("<table>",'<table><tr><th>Részvény</th><th class="r">Ár</th><th class="r">Nyitás után</th><th class="r">Most</th></tr>');
   document.getElementById("risers").innerHTML=moveTable(add(mv.risers)).replace("<table>",'<table><tr><th>Részvény</th><th class="r">Ár</th><th class="r">Nyitás után</th><th class="r">Most</th></tr>');
   const e=o.estimate||{};const st=o.status||{};const bk=e.breakout||[];
+  const cd=e.candles||[];document.getElementById("cdl").innerHTML=cd.length?`<table>${cd.map(b=>`<tr class="click${S.own.has(b.ticker)?" ownrow":""}" data-t="${b.ticker}" tabindex="0"><td><b>${b.ticker}</b>${tag(b.ticker)}<div class="small">${esc(b.reason)}</div></td></tr>`).join("")}</table>`:'<div class="empty">Most egyik részvénynél sincs (vagy a becslés még készül).</div>';
   document.getElementById("brk").innerHTML=bk.length?`<table>${bk.map(b=>`<tr class="click${S.own.has(b.ticker)?" ownrow":""}" data-t="${b.ticker}" tabindex="0"><td><b>${b.ticker}</b>${tag(b.ticker)}<div class="small">${esc(b.reason)}</div></td></tr>`).join("")}</table>`:'<div class="empty">Most egyik részvénynél sem áll fenn (vagy a becslés még készül).</div>';
   let info=`Célnap: ${e.target_date||"–"}`;
   if(e.created_at){const c=new Date(e.created_at);info+=` · mentve: ${c.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(e.before_open?" (nyitás előtt)":" (nyitás után, a találati arányba nem számít)")}

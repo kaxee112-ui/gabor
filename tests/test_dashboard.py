@@ -182,7 +182,7 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     (tmp_path / "jelentes_2026-11-27.html").write_text("<p>napi</p>", encoding="utf-8")
     app = server.Dashboard(cfg)
     monkeypatch.setattr(app, "ensure_estimate", lambda now=None: None)
-    monkeypatch.setattr(live, "fetch_intraday", lambda t, prepost=False: intraday())
+    monkeypatch.setattr(live, "fetch_intraday", lambda t, prepost=False, field="Close": intraday())
     monkeypatch.setattr(live, "fetch_daily", lambda t, period="3mo": pd.DataFrame())
     est = make_estimates(rows()[:2], ts("2026-11-26 20:00"))
     assert est["target_date"] == "2026-11-27"
@@ -193,6 +193,8 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     assert o["estimate"]["target_date"] == "2026-11-27"
     aaa = o["estimate"]["losers"][0]
     assert aaa["ticker"] == "AAA" and aaa["actual"] == pytest.approx(-0.03)
+    st = {r["ticker"]: r for r in o["stocks"]}
+    assert st["AAA"]["est"]["signal"] and st["CCC"]["est"] is None and st["CCC"]["volume"] > 0
     json.dumps(o)   # JSON-képes (NaN nélkül)
 
     monkeypatch.setattr(live, "fetch_chart", lambda t, tf: {"ticker": t, "tf": tf, "points": []})

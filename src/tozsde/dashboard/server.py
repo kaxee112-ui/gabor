@@ -60,6 +60,7 @@ class Dashboard:
         self.dash = self.cfg.get("dashboard") or {}
         self.local_tz = (self.cfg.get("report") or {}).get("local_timezone", "Europe/Budapest")
         self.status = {"state": "nincs", "message": ""}
+        self.info: dict[str, dict] = {}   # név, ágazat, piaci érték (háttérben töltődik)
         self._lock = threading.Lock()
 
     # ---------- becslés ----------
@@ -114,6 +115,12 @@ class Dashboard:
             return f"{today:%Y-%m-%d}"
         return f"{target_session(now):%Y-%m-%d}"
 
+    def load_info(self) -> None:
+        try:
+            self.info = live.fetch_info(self.tickers)
+        except Exception:  # noqa: BLE001 - nélküle üres oszlopok
+            traceback.print_exc()
+
     # ---------- API ----------
     def overview(self, now: pd.Timestamp | None = None) -> dict[str, Any]:
         now = now or pd.Timestamp.now(tz=NY)
@@ -146,6 +153,16 @@ class Dashboard:
                                "winners": compare({"winners": est.get("winners", [])}, actual)}
         else:
             out["estimate"] = {"target_date": day, "losers": [], "winners": []}
+        try:
+            vol = live.day_volume(live.fetch_intraday(self.tickers, field="Volume"))
+        except Exception:  # noqa: BLE001
+            vol = {}
+        sig = {e["ticker"]: e for e in (est or {}).get("all", [])}
+        cur, prev = mv.get("current", {}), mv.get("prev_close", {})
+        out["stocks"] = [{"ticker": t, **self.info.get(t, {}), "volume": vol.get(t),
+                          "price": cur.get(t, {}).get("price", prev.get(t)), "chg": cur.get(t, {}).get("chg"),
+                          "est": {k: sig[t].get(k) for k in ("center", "lo", "hi", "signal")} if t in sig else None}
+                         for t in self.tickers]
         try:
             daily = live.fetch_daily(self.tickers, "1y")  # az "összes" találati arányhoz
             out["hit"] = {"day": hit_rate(self.store, daily, now, last=True),
@@ -218,6 +235,7 @@ def serve(port: int = 8765, open_browser: bool = False, cfg: dict | None = None)
     url = f"http://127.0.0.1:{port}/"
     print(f"[felület] Fut: {url}  (ezt az ablakot hagyd nyitva; leállítás: Ctrl+C)")
     app.ensure_estimate()
+    threading.Thread(target=app.load_info, daemon=True).start()
     if open_browser:
         import webbrowser
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()

@@ -6,7 +6,7 @@
 <title>Tőzsde kereskedőpult</title>
 <link rel="icon" href="/favicon.ico">
 <style>
-:root{--bg:#0b0f14;--panel:#121821;--fg:#d9e1ea;--muted:#7f8c9b;--line:#222c38;--up:#2fd08a;--down:#ff6464;--acc:#4da3ff;--own:#ffbf47;--ownbg:#3a2c0c;
+:root{--bg:#07090c;--panel:#0e1116;--fg:#d9dee6;--muted:#7d8694;--line:#1e242d;--up:#22c08a;--down:#f0525f;--acc:#3b7bff;--own:#ffbf47;--ownbg:#3a2c0c;
   --mono:"Cascadia Mono",Consolas,"IBM Plex Mono",ui-monospace,monospace;--sans:"Segoe UI",Inter,system-ui,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.4}
@@ -15,7 +15,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-
 .up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}
 button{font:inherit;cursor:pointer}
 button:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.topbar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;font-size:13px}
+.topbar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.topbar h1 b{color:var(--acc)}
 .topbar h1{font-size:15px;margin:0;font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase}
 .pill{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:inherit;text-decoration:none}
 a.pill:hover{border-color:var(--acc);color:var(--acc)}
@@ -28,9 +29,17 @@ a.pill:hover{border-color:var(--acc);color:var(--acc)}
 .side{display:grid;gap:10px;align-content:start}
 h3{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 6px}
 .big{font-family:var(--mono);font-size:30px;font-weight:600}
-.tf{display:flex;flex-wrap:wrap;gap:6px}
-.tf button{border:1px solid var(--line);background:transparent;color:var(--fg);padding:5px 11px;border-radius:6px;font-size:13px;font-weight:600}
-.tf button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#06121f}
+.ohlc{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.tf{display:flex;flex-wrap:wrap;gap:2px;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.tf button{border:0;background:transparent;color:var(--fg);padding:4px 10px;border-radius:4px;font-size:13px}
+.tf button:hover{background:#1a2029}.tf button[aria-pressed="true"]{color:var(--acc);font-weight:700}
+.grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+.mini{background:var(--panel);padding:8px 10px;cursor:pointer}.mini:hover{background:#121721}
+.logo{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-weight:700;font-size:12px;color:#fff;vertical-align:middle}
+.tk{display:inline-block;min-width:54px;text-align:center;background:#1a2029;border-radius:5px;padding:2px 6px;font-weight:700;font-size:12px;margin:0 8px}
+tr.ownrow .tk{background:var(--ownbg);color:var(--own)}
+.stocks{max-height:560px;overflow:auto}.stocks th{position:sticky;top:0;background:var(--panel);cursor:pointer}
+.stocks td{padding:7px 6px}
 table{border-collapse:collapse;width:100%}
 td,th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
@@ -55,7 +64,7 @@ svg{display:block;width:100%;height:auto}
 <body>
 <div class="wrap">
   <div class="topbar">
-    <h1>Tőzsde kereskedőpult</h1>
+    <h1><b>▮</b> Tőzsde kereskedőpult</h1>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <span id="mstate" class="pill">…</span>
       <a class="pill" href="/jelentes" target="_blank" rel="noopener">Napi jelentés</a>
@@ -69,9 +78,10 @@ svg{display:block;width:100%;height:auto}
       <h3 id="cname">S&amp;P 500 index</h3>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between">
         <div><span class="big" id="cprice">…</span> <span class="num" id="cchg" style="font-size:17px"></span></div>
-        <div class="tf" id="tf"></div>
+        <span class="ohlc" id="cinfo"></span>
       </div>
       <div id="chart" style="margin-top:8px;min-height:200px"></div>
+      <div class="tf" id="tf"></div>
       <div class="small" id="cnote"></div>
       <div class="gauge">
         <div><span class="small">Hangulat (becslés)</span><b id="gsent">–</b><span class="small" id="gsentl"></span></div>
@@ -86,6 +96,9 @@ svg{display:block;width:100%;height:auto}
       <section class="box"><h3 id="hrise">▲ Legnagyobb emelkedők</h3><div class="tscroll" id="risers"></div></section>
     </div>
   </div>
+
+  <section class="box" style="margin-top:10px"><h3>Saját részvények · 1 hónap</h3><div class="grid4" id="minis"></div></section>
+  <section class="box" style="margin-top:10px"><h3>Részvények<span class="estbadge">BECSLÉS OSZLOP: TÁJÉKOZTATÓ</span></h3><div class="small">Kattints egy sorra a grafikonért, vagy egy oszlopcímre a rendezéshez. A becslés oszlop a saját hírhangulat-becslésünk iránya a célnapra, nem vételi vagy eladási jelzés.</div><div class="stocks" id="stocks"></div></section>
 
   <div class="pair">
     <section class="box"><h3>Várható vesztesek<span class="estbadge">BECSLÉS</span></h3><div class="small" id="estinfo1"></div><div class="tscroll" id="elosers"></div></section>
@@ -109,38 +122,64 @@ async function j(u){const r=await fetch(u);const d=await r.json();if(!r.ok)throw
 
 function tfButtons(){document.getElementById("tf").innerHTML=TF.map(([k,l])=>`<button data-tf="${k}" aria-pressed="${S.tf===k}">${l}</button>`).join("")+(S.t!=="SPX"?`<button data-t="SPX" aria-pressed="false">← S&amp;P 500</button>`:"")}
 
-function drawChart(d){
-  const el=document.getElementById("chart");const p=d.points||[];
+const ema=(v,n)=>{const k=2/(n+1);let e=v[0];return v.map(x=>e=x*k+e*(1-k))};
+function drawChart(d,el=document.getElementById("chart"),mini=false){
+  const p=d.points||[];
   if(p.length<2){el.innerHTML='<div class="empty">Ehhez az időtávhoz most nincs adat.</div>';return}
-  const W=900,H=320,L=8,R=74,T=12,B=26;const v=p.map(x=>x[1]);
+  const W=mini?600:900,H=mini?140:340,L=8,R=mini?58:74,T=12,B=mini?8:26;const v=p.map(x=>x[1]);
   let mn=Math.min(...v),mx=Math.max(...v);let stop=null;
-  if(S.t!=="SPX"){stop=d.last*(1-S.stop);mn=Math.min(mn,stop)}
+  if(!mini&&S.t!=="SPX"){stop=d.last*(1-S.stop);mn=Math.min(mn,stop)}
   if(d.first!=null){mn=Math.min(mn,d.first);mx=Math.max(mx,d.first)}
   const pad=(mx-mn)*.08||1;mn-=pad;mx+=pad;
   const x=i=>L+i*(W-L-R)/(p.length-1),y=val=>T+(mx-val)*(H-T-B)/(mx-mn);
-  const up=d.last>=d.first;const col=up?"#2fd08a":"#ff6464";
-  const path=p.map((pt,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(pt[1]).toFixed(1)).join(" ");
-  let g="";for(let k=0;k<=3;k++){const val=mn+(mx-mn)*k/3;g+=`<line x1="${L}" x2="${W-R}" y1="${y(val)}" y2="${y(val)}" stroke="#222c38"/><text x="${W-R+6}" y="${y(val)+4}" font-size="12" fill="#7f8c9b" font-family="Consolas,monospace">${fmt(val,S.t==="SPX"?0:2)}</text>`}
-  // időcímkék: első, közép, utolsó
+  const line=a=>a.map((val,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(val).toFixed(1)).join(" ");
+  const path=line(v),gid="g"+Math.random().toString(36).slice(2,7);
+  const up=d.last>=d.first;const tagc=up?"#22c08a":"#f0525f";
+  let g="";if(!mini)for(let k=0;k<=3;k++){const val=mn+(mx-mn)*k/3;g+=`<line x1="${L}" x2="${W-R}" y1="${y(val)}" y2="${y(val)}" stroke="#1e242d"/><text x="${W-R+6}" y="${y(val)+4}" font-size="12" fill="#7d8694" font-family="Consolas,monospace">${fmt(val,S.t==="SPX"?0:2)}</text>`}
   const tl=i=>{const dt=new Date(p[i][0]);return d.intraday?dt.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):dt.toLocaleDateString("hu-HU",{year:"2-digit",month:"2-digit",day:"2-digit"})};
-  [0,Math.floor((p.length-1)/2),p.length-1].forEach((i,k)=>{g+=`<text x="${x(i)}" y="${H-6}" font-size="12" fill="#7f8c9b" text-anchor="${["start","middle","end"][k]}">${tl(i)}</text>`});
-  let s="";if(stop){s=`<line x1="${L}" x2="${W-R}" y1="${y(stop)}" y2="${y(stop)}" stroke="#ff6464" stroke-dasharray="6 5" stroke-width="1.5"/><text x="${L+4}" y="${y(stop)-6}" font-size="12" fill="#ff6464">stop-loss (−${fmt(S.stop*100,0)}%): ${fmt(stop,2)}</text>`}
-  let base="";if(d.first!=null&&day()){base=`<line x1="${L}" x2="${W-R}" y1="${y(d.first)}" y2="${y(d.first)}" stroke="#7f8c9b" stroke-dasharray="2 4"/>`}
-  const lx=x(p.length-1),ly=y(d.last);
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="árfolyam grafikon">${g}${base}<path d="${path} L${lx} ${H-B} L${L} ${H-B} Z" fill="${col}" opacity=".10"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>${s}<circle cx="${lx}" cy="${ly}" r="4" fill="${col}"/><g id="hov" visibility="hidden"><line id="hl" y1="${T}" y2="${H-B}" stroke="#7f8c9b"/><circle id="hc" r="4" fill="${col}"/><text id="ht" y="${T+12}" font-size="13" fill="#d9e1ea" font-family="Consolas,monospace"></text></g></svg>`;
-  const sv=el.querySelector("svg"),hv=sv.querySelector("#hov");
+  if(!mini)[0,Math.floor((p.length-1)/2),p.length-1].forEach((i,k)=>{g+=`<text x="${x(i)}" y="${H-6}" font-size="12" fill="#7d8694" text-anchor="${["start","middle","end"][k]}">${tl(i)}</text>`});
+  // forgalom: alul halvány oszlopok
+  const vm=Math.max(...p.map(q=>q[2]||0));let vb="";
+  if(vm>0){const bw=Math.max(1,(W-L-R)/p.length*.7),vh=(H-T-B)*.18;p.forEach((q,i)=>{if(!q[2])return;const h=q[2]/vm*vh;vb+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${(H-B-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${i&&q[1]<p[i-1][1]?"#f0525f":"#22c08a"}" opacity=".35"/>`})}
+  // mozgóátlag-szalag (EMA 5…40) és EMA 20 kiemelve
+  let ma="";if(!mini)for(let n=5;n<=40;n+=5)ma+=`<path d="${line(ema(v,n))}" fill="none" stroke="#a35cff" stroke-width="1" opacity=".35"/>`;
+  ma+=`<path d="${line(ema(v,20))}" fill="none" stroke="#f5a623" stroke-width="1.5"/>`;
+  let s="";if(stop){s=`<line x1="${L}" x2="${W-R}" y1="${y(stop)}" y2="${y(stop)}" stroke="#f0525f" stroke-dasharray="6 5" stroke-width="1.5"/><text x="${L+4}" y="${y(stop)-6}" font-size="12" fill="#f0525f">stop-loss (−${fmt(S.stop*100,0)}%): ${fmt(stop,2)}</text>`}
+  let base="";if(d.first!=null&&day()&&!mini){base=`<line x1="${L}" x2="${W-R}" y1="${y(d.first)}" y2="${y(d.first)}" stroke="#7d8694" stroke-dasharray="2 4"/>`}
+  const lx=x(p.length-1),ly=y(d.last),fs=mini?11:12;
+  const ptag=`<line x1="${L}" x2="${W-R}" y1="${ly}" y2="${ly}" stroke="${tagc}" stroke-dasharray="1 3"/><rect x="${W-R+2}" y="${ly-9}" width="${R-4}" height="18" rx="2" fill="${tagc}"/><text x="${W-R+6}" y="${ly+4}" font-size="${fs}" fill="#05140d" font-weight="700" font-family="Consolas,monospace">${fmt(d.last,2)}</text>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="árfolyam grafikon"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b7bff" stop-opacity=".45"/><stop offset="1" stop-color="#3b7bff" stop-opacity="0"/></linearGradient></defs>${g}${vb}${base}<path d="${path} L${lx} ${H-B} L${L} ${H-B} Z" fill="url(#${gid})"/>${ma}<path d="${path}" fill="none" stroke="#3b7bff" stroke-width="2"/>${s}${ptag}<g class="hov" visibility="hidden"><line class="hl" y1="${T}" y2="${H-B}" stroke="#7d8694"/><circle class="hc" r="4" fill="#3b7bff"/><text class="ht" y="${T+12}" font-size="13" fill="#d9dee6" font-family="Consolas,monospace"></text></g></svg>`;
+  if(mini)return;
+  const sv=el.querySelector("svg"),hv=sv.querySelector(".hov");
   sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),vx=(ev.clientX-r.left)*W/r.width;
     const i=Math.max(0,Math.min(p.length-1,Math.round((vx-L)*(p.length-1)/(W-L-R)))),hx=x(i);
-    sv.querySelector("#hl").setAttribute("x1",hx);sv.querySelector("#hl").setAttribute("x2",hx);
-    sv.querySelector("#hc").setAttribute("cx",hx);sv.querySelector("#hc").setAttribute("cy",y(p[i][1]));
-    const t=sv.querySelector("#ht");t.textContent=`${fmt(p[i][1],2)}  ${tl(i)}`;
+    sv.querySelector(".hl").setAttribute("x1",hx);sv.querySelector(".hl").setAttribute("x2",hx);
+    sv.querySelector(".hc").setAttribute("cx",hx);sv.querySelector(".hc").setAttribute("cy",y(p[i][1]));
+    const t=sv.querySelector(".ht");t.textContent=`${fmt(p[i][1],2)}  ${tl(i)}`;
     t.setAttribute("x",hx>W/2?hx-8:hx+8);t.setAttribute("text-anchor",hx>W/2?"end":"start");hv.setAttribute("visibility","visible")};
   sv.onmouseleave=()=>hv.setAttribute("visibility","hidden");
   const ch=d.first?d.last/d.first-1:null;
   document.getElementById("cprice").textContent=fmt(d.last,2);
   const c=document.getElementById("cchg");c.textContent=pct(ch,2);c.className="num "+cls(ch);
+  document.getElementById("cinfo").innerHTML=`Max ${fmt(Math.max(...v),2)} · Min ${fmt(Math.min(...v),2)} · <span style="color:#f5a623">EMA 20</span> · <span style="color:#a35cff">EMA 5–40 szalag</span>`;
   document.getElementById("cnote").textContent=day()?"Változás az előző záráshoz képest (szaggatott vonal).":"Változás az időtáv elejéhez képest.";
 }
+async function loadMinis(){const el=document.getElementById("minis");
+  el.innerHTML=[...S.own].map(t=>`<div class="mini" data-t="${t}"><div><b>${t}</b> <span class="num" id="mc${t}"></span></div><div id="mini${t}"></div></div>`).join("");
+  for(const t of S.own){try{const d=await j(`/api/chart?t=${t}&tf=1M`);drawChart(d,document.getElementById("mini"+t),true);
+    const ch=d.first?d.last/d.first-1:null,m=document.getElementById("mc"+t);m.textContent=pct(ch,2);m.className="num "+cls(ch)}catch(e){}}}
+const COLORS=["#3b7bff","#22c08a","#f5a623","#a35cff","#f0525f","#14b8c4","#e0679f","#8a94a6"];
+const big=(x,u="")=>x==null?"–":x>=1e12?fmt(x/1e12,2)+" ezer Mrd"+u:x>=1e9?fmt(x/1e9,1)+" Mrd"+u:x>=1e6?fmt(x/1e6,2)+" M"+u:fmt(x,0)+u;
+function estLabel(e){if(!e||!e.signal)return '<span class="muted">– nincs jelzés</span>';
+  const u=e.center>0,strong=u?e.lo>0:e.hi<0;return `<span class="${u?"up":"down"}">${u?(strong?"⏶⏶ Erős emelkedés":"⏶ Emelkedés"):(strong?"⏷⏷ Erős esés":"⏷ Esés")}</span>`}
+let SORT={k:"cap",d:-1};
+function stocksTable(list){if(!list||!list.length)return '<div class="empty">Még nincs adat.</div>';
+  const val=r=>SORT.k==="est"?(r.est&&r.est.signal?r.est.center:null):r[SORT.k];
+  list=[...list].sort((a,b)=>{const x=val(a),y=val(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*SORT.d});
+  const H=[["ticker","Részvény",""],["price","Ár","r"],["chg","Változás","r"],["volume","Forgalom (db)","r"],["cap","Piaci érték","r"],["sector","Ágazat",""],["est","Becslés",""]];
+  return `<table><tr>${H.map(([k,l,c])=>`<th class="${c}" data-sort="${k}">${l}${SORT.k===k?(SORT.d>0?" ▲":" ▼"):""}</th>`).join("")}</tr>${list.map(r=>{
+    const col=COLORS[[...r.ticker].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
+    return `<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0"><td><span class="logo" style="background:${col}">${r.ticker[0]}</span><span class="tk">${r.ticker}</span>${esc(r.name||"")}${tag(r.ticker)}</td><td class="r num">${fmt(r.price,2)} <span class="small">USD</span></td><td class="r num ${cls(r.chg)}">${pct(r.chg,2)}</td><td class="r num">${big(r.volume)}</td><td class="r num">${big(r.cap," $")}</td><td>${esc(r.sector||"–")}</td><td>${estLabel(r.est)}</td></tr>`}).join("")}</table>`}
 async function loadChart(){
   document.getElementById("cname").innerHTML=(S.t==="SPX"?"S&amp;P 500 index":esc(S.t))+tag(S.t);tfButtons();
   document.getElementById("chart").innerHTML='<div class="empty">Grafikon betöltése…</div>';
@@ -155,6 +194,7 @@ function estTable(list){if(!list||!list.length)return '<div class="empty">Nincs 
    return `<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0" title="${esc(r.reason)}"><td><b>${r.ticker}</b>${tag(r.ticker)}<div class="small">${esc(r.reason)}</div></td><td class="r num">${pct(r.lo)} … ${pct(r.hi)}</td><td class="r num ${cls(r.actual)}">${pct(r.actual)}</td><td class="r num">${dev}</td></tr>`}).join("")}</table>`}
 
 function render(o){
+  const first=!S.ov;
   S.own=new Set(o.own||[]);S.fresh=new Set(o.new||[]);S.brk=new Set(((o.estimate||{}).breakout||[]).map(b=>b.ticker));S.stop=o.stop_pct||0.05;
   const ms=document.getElementById("mstate");ms.textContent="Tőzsde: "+o.market;ms.className="pill"+(o.market==="nyitva"?" open":o.market==="nyitás előtt"?" pre":"");
   document.getElementById("clock").textContent="Frissítve: "+o.now_local+" (Budapest)";
@@ -178,6 +218,8 @@ function render(o){
     :` · Tanult súlyok ${L.days} lezárt napból: hangulat ${fmt(L.base.sent_weight,2)}→${fmt(L.sent_weight,2)}, nyitás előtti mozgás ${fmt(L.base.pre_weight,2)}→${fmt(L.pre_weight,2)}`;
   if(e.no_signal&&e.no_signal.length)info+=` · Nincs jelzés (gyenge hangulat vagy kevés hír): ${e.no_signal.length} részvény`;
   document.getElementById("estinfo1").textContent=info;document.getElementById("estinfo2").textContent=info;
+  document.getElementById("stocks").innerHTML=stocksTable(o.stocks);
+  if(first)loadMinis();
   document.getElementById("elosers").innerHTML=estTable(e.losers);document.getElementById("ewinners").innerHTML=estTable(e.winners);
   const sm=e.summary||{};
   document.getElementById("gsent").textContent=sm.mean_z==null?"–":(sm.mean_z>0?"+":"")+fmt(sm.mean_z,2);
@@ -190,9 +232,10 @@ function render(o){
   hr("ghd",h.day);hr("ghw",h.week);hr("gha",h.all);
   if(h.day&&h.day.day)document.getElementById("ghdl").textContent+=` (${h.day.day.slice(5).replace("-",".")}.)`;
 }
-async function loadOverview(){try{S.ov=await j("/api/overview");render(S.ov)}catch(e){document.getElementById("tape").textContent="A szerver nem válaszol. Fut még a fekete ablak? ("+e.message+")"}}
+async function loadOverview(){try{const o=await j("/api/overview");render(o);S.ov=o}catch(e){document.getElementById("tape").textContent="A szerver nem válaszol. Fut még a fekete ablak? ("+e.message+")"}}
 
-document.addEventListener("click",e=>{const b=e.target.closest("[data-tf],[data-t]");if(!b)return;
+document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if(h){const k=h.dataset.sort;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:k==="ticker"||k==="sector"?1:-1};if(S.ov)document.getElementById("stocks").innerHTML=stocksTable(S.ov.stocks);return}
+  const b=e.target.closest("[data-tf],[data-t]");if(!b)return;
   if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
 loadOverview();loadChart();

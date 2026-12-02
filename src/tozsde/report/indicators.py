@@ -101,3 +101,62 @@ def breakout_frame(df: pd.DataFrame, window: int = 20, squeeze_lookback: int = 1
     out["vol_up"] = vol >= volume_mult * vol.shift(1).rolling(window).mean()
     out["signal"] = out["squeeze"] & out["near"]
     return out
+
+
+# Japán gyertyaalakzatok: név -> irány (+1 emelkedést, -1 esést "jósol" a szakirodalom)
+CANDLES = {"hajnalcsillag": 1, "bikás bekebelezés": 1, "három fehér katona": 1, "bikás 3 vonalas csapás": 1,
+           "esticsillag": -1, "medvés bekebelezés": -1, "három fekete varjú": -1, "medvés 3 vonalas csapás": -1,
+           "kalapács": 1, "fordított kalapács": 1, "átszúró vonal": 1, "bikás marubozu": 1, "bikás harami": 1,
+           "csipeszalj": 1, "szitakötő doji": 1, "emelkedő 3 módszer": 1, "EMA20/50 fel + ROC20": 1,
+           "sírkő doji": -1, "eső 3 módszer": -1, "EMA20/50 le + ROC20": -1}
+
+
+def candle_patterns(df: pd.DataFrame) -> pd.DataFrame:
+    """Klasszikus gyertyaalakzatok minden napra (True, ha a nap záróbarja befejezi), csak
+    az adott napig ismert adatból. Hosszú test: nagyobb a megelőző 20 nap átlagos testénél."""
+    o, c = df["open"].astype(float), df["close"].astype(float)
+    hi, lo = df["high"].astype(float), df["low"].astype(float)
+    b = c - o
+    rng = (hi - lo).where(hi > lo)
+    upper, lower = hi - np.maximum(o, c), np.minimum(o, c) - lo
+    ema20, ema50, roc20 = c.ewm(span=20).mean(), c.ewm(span=50).mean(), c.pct_change(20)
+    long_ = b.abs() > b.abs().shift(1).rolling(20).mean()
+    mid = (o + c) / 2
+    sma = c.rolling(20).mean()
+    down, up = (c < sma).shift(3, fill_value=False), (c > sma).shift(3, fill_value=False)
+    s = lambda x, n: x.shift(n, fill_value=False) if x.dtype == bool else x.shift(n)  # noqa: E731
+    bull, bear = b > 0, b < 0
+    small2 = b.abs().shift(1) < 0.3 * b.abs().shift(2)
+    out = {
+        "hajnalcsillag": down & s(bear & long_, 2) & small2 & (s(np.maximum(o, c), 1) < s(c, 2))
+        & bull & (c > s(mid, 2)),
+        "esticsillag": up & s(bull & long_, 2) & small2 & (s(np.minimum(o, c), 1) > s(c, 2))
+        & bear & (c < s(mid, 2)),
+        "bikás bekebelezés": down & s(bear, 1) & bull & (o <= s(c, 1)) & (c >= s(o, 1)),
+        "medvés bekebelezés": up & s(bull, 1) & bear & (o >= s(c, 1)) & (c <= s(o, 1)),
+        "három fehér katona": s(down, 2) & (bull & long_ & (c > s(c, 1)) & (o > s(o, 1)) & (o < s(c, 1)))
+        .astype(int).rolling(3).sum().eq(3),
+        "három fekete varjú": s(up, 2) & (bear & long_ & (c < s(c, 1)) & (o < s(o, 1)) & (o > s(c, 1)))
+        .astype(int).rolling(3).sum().eq(3),
+        # három azonos irányú gyertya, majd egy ellentétes, amely mindhármat átfogja
+        "bikás 3 vonalas csapás": s(bear & (c < s(c, 1)), 1).astype(int).rolling(3).sum().eq(3) & bull
+        & (o <= s(c, 1)) & (c >= s(o, 3)),
+        "medvés 3 vonalas csapás": s(bull & (c > s(c, 1)), 1).astype(int).rolling(3).sum().eq(3) & bear
+        & (o >= s(c, 1)) & (c <= s(o, 3)),
+        "kalapács": down & (b.abs() <= 0.3 * rng) & (lower >= 0.6 * rng),
+        "fordított kalapács": down & (b.abs() <= 0.3 * rng) & (upper >= 0.6 * rng),
+        "átszúró vonal": down & s(bear & long_, 1) & (o < s(c, 1)) & (c > s(mid, 1)) & (c < s(o, 1)),
+        "bikás marubozu": bull & long_ & (b >= 0.95 * rng),
+        "bikás harami": down & s(bear & long_, 1) & bull & (o > s(c, 1)) & (c < s(o, 1)),
+        "csipeszalj": down & s(bear, 1) & bull & ((lo - s(lo, 1)).abs() <= 0.002 * c),
+        "szitakötő doji": down & (b.abs() <= 0.1 * rng) & (lower >= 0.7 * rng),
+        "sírkő doji": up & (b.abs() <= 0.1 * rng) & (upper >= 0.7 * rng),
+        # hosszú gyertya, 3 kicsi a tartományán belül, majd újabb hosszú ugyanarra
+        "emelkedő 3 módszer": s(bull & long_, 4) & (hi.rolling(3).max().shift(1) <= s(hi, 4))
+        & (lo.rolling(3).min().shift(1) >= s(lo, 4)) & bull & (c > s(c, 4)),
+        "eső 3 módszer": s(bear & long_, 4) & (hi.rolling(3).max().shift(1) <= s(hi, 4))
+        & (lo.rolling(3).min().shift(1) >= s(lo, 4)) & bear & (c < s(c, 4)),
+        "EMA20/50 fel + ROC20": (ema20 > ema50) & s(ema20 <= ema50, 1) & (roc20 > 0),
+        "EMA20/50 le + ROC20": (ema20 < ema50) & s(ema20 >= ema50, 1) & (roc20 < 0),
+    }
+    return pd.DataFrame({k: v.fillna(False).astype(bool) for k, v in out.items()}, index=df.index)

@@ -121,13 +121,13 @@ def premarket(close_prepost: pd.DataFrame, now: pd.Timestamp) -> dict[str, float
     return {t: float(c) for t, c in ch.items() if not math.isnan(c)}
 
 
-def _close_frame(raw: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
+def _close_frame(raw: pd.DataFrame, tickers: list[str], field: str = "Close") -> pd.DataFrame:
     if raw is None or raw.empty:
         return pd.DataFrame()
     if isinstance(raw.columns, pd.MultiIndex):
-        c = raw["Close"]
+        c = raw[field]
     else:
-        c = raw[["Close"]].rename(columns={"Close": tickers[0]})
+        c = raw[[field]].rename(columns={field: tickers[0]})
     idx = c.index
     if getattr(idx, "tz", None) is None:
         c.index = idx.tz_localize("UTC").tz_convert(NY)
@@ -136,14 +136,45 @@ def _close_frame(raw: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
     return c
 
 
-def fetch_intraday(tickers: list[str], prepost: bool = False) -> pd.DataFrame:
+def fetch_intraday(tickers: list[str], prepost: bool = False, field: str = "Close") -> pd.DataFrame:
     import yfinance as yf
 
     def load():
-        raw = yf.download(tickers, period="5d", interval="5m", prepost=prepost,
-                          auto_adjust=False, progress=False, threads=True)
-        return _close_frame(raw, tickers)
-    return CACHE.get(("intra", tuple(tickers), prepost), 60, load)
+        return yf.download(tickers, period="5d", interval="5m", prepost=prepost,
+                           auto_adjust=False, progress=False, threads=True)
+    return _close_frame(CACHE.get(("intra", tuple(tickers), prepost), 60, load), tickers, field)
+
+
+def day_volume(vol: pd.DataFrame) -> dict[str, float]:
+    """A legutolsó kereskedési nap eddigi forgalma (darab) tickerenként, 5 perces bárokból."""
+    reg = _regular(vol.sort_index())
+    if reg.empty:
+        return {}
+    v = reg[reg.index.date == reg.index[-1].date()].sum()
+    return {t: float(x) for t, x in v.items() if x > 0}
+
+
+SECTORS = {"Technology": "Technológia", "Communication Services": "Kommunikáció",
+           "Consumer Cyclical": "Ciklikus fogyasztás", "Consumer Defensive": "Alapvető fogyasztás",
+           "Healthcare": "Egészségügy", "Financial Services": "Pénzügy", "Industrials": "Ipar",
+           "Energy": "Energia", "Utilities": "Közmű", "Real Estate": "Ingatlan",
+           "Basic Materials": "Alapanyag"}
+
+
+def fetch_info(tickers: list[str]) -> dict[str, dict[str, Any]]:
+    """Név, ágazat, piaci érték (yfinance info, tickerenként egy lekérés, párhuzamosan)."""
+    import yfinance as yf
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(t):
+        try:
+            i = yf.Ticker(t).info
+        except Exception:  # noqa: BLE001 - hiányzó adat: üres mezők
+            return t, {}
+        return t, {"name": i.get("shortName") or i.get("longName"),
+                   "sector": SECTORS.get(i.get("sector"), i.get("sector")), "cap": i.get("marketCap")}
+    with ThreadPoolExecutor(8) as ex:
+        return dict(ex.map(one, tickers))
 
 
 def fetch_daily(tickers: list[str], period: str = "3mo") -> pd.DataFrame:
@@ -179,7 +210,8 @@ def chart_payload(ticker: str, tf: str, h: pd.DataFrame) -> dict[str, Any]:
         before = s[s.index.date < last_day]
         base = float(before.iloc[-1]) if len(before) else None
         s = s[s.index.date == last_day]
-    pts = [[int(ts.timestamp() * 1000), round(float(v), 4)] for ts, v in s.items()]
+    vol = h["Volume"].reindex(s.index).fillna(0) if "Volume" in h else pd.Series(0, index=s.index)
+    pts = [[int(ts.timestamp() * 1000), round(float(v), 4), float(vol[ts])] for ts, v in s.items()]
     return {"ticker": ticker, "tf": tf, "points": pts,
             "last": float(s.iloc[-1]), "first": base if base is not None else float(s.iloc[0]),
             "intraday": TIMEFRAMES[tf][1] != "1d"}

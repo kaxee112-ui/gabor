@@ -52,6 +52,7 @@ class Dashboard:
         cache = Path(d.get("cache_dir", "data_cache"))
         cache = cache if cache.is_absolute() else PROJECT_ROOT / cache
         self.store = EstimateStore(cache / "becslesek")
+        self.info_path = cache / "ceg_adatok.json"
         # a felhőben (GitHub) készült becslések: csak ahol a gépen még nincs (az első mentés marad)
         cloud = EstimateStore(CLOUD_DIR)
         for day in cloud.days():
@@ -117,7 +118,7 @@ class Dashboard:
 
     def load_info(self) -> None:
         try:
-            self.info = live.fetch_info(self.tickers)
+            self.info = live.fetch_info(self.tickers, self.info_path)
         except Exception:  # noqa: BLE001 - nélküle üres oszlopok
             traceback.print_exc()
 

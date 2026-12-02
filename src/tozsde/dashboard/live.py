@@ -154,27 +154,49 @@ def day_volume(vol: pd.DataFrame) -> dict[str, float]:
     return {t: float(x) for t, x in v.items() if x > 0}
 
 
-SECTORS = {"Technology": "Technológia", "Communication Services": "Kommunikáció",
-           "Consumer Cyclical": "Ciklikus fogyasztás", "Consumer Defensive": "Alapvető fogyasztás",
-           "Healthcare": "Egészségügy", "Financial Services": "Pénzügy", "Industrials": "Ipar",
-           "Energy": "Energia", "Utilities": "Közmű", "Real Estate": "Ingatlan",
-           "Basic Materials": "Alapanyag"}
+SECTORS = {"Technology": "Technológia", "Semiconductors": "Félvezetők", "Media": "Média",
+           "Retail": "Kiskereskedelem", "Banking": "Bank", "Financial Services": "Pénzügy",
+           "Insurance": "Biztosítás", "Pharmaceuticals": "Gyógyszer", "Biotechnology": "Biotechnológia",
+           "Health Care": "Egészségügy", "Life Sciences Tools & Services": "Egészségügy",
+           "Automobiles": "Autóipar", "Energy": "Energia", "Utilities": "Közmű", "Real Estate": "Ingatlan",
+           "Aerospace & Defense": "Repülés, védelem", "Machinery": "Gépipar", "Telecommunication": "Távközlés",
+           "Communications": "Kommunikáció", "Beverages": "Ital", "Food Products": "Élelmiszer",
+           "Hotels, Restaurants & Leisure": "Vendéglátás, szabadidő", "Chemicals": "Vegyipar",
+           "Airlines": "Légi közlekedés", "Logistics & Transportation": "Logisztika", "Road & Rail": "Szállítás",
+           "Consumer products": "Fogyasztási cikk", "Electrical Equipment": "Elektromos berendezés",
+           "Industrial Conglomerates": "Ipari konglomerátum", "Commercial Services & Supplies": "Üzleti szolgáltatás",
+           "Professional Services": "Üzleti szolgáltatás", "Building": "Építőipar", "Construction": "Építőipar",
+           "Metals & Mining": "Bányászat", "Textiles, Apparel & Luxury Goods": "Ruházat, luxus",
+           "Tobacco": "Dohány", "Diversified Consumer Services": "Fogyasztói szolgáltatás",
+           "Trading Companies & Distributors": "Kereskedelem", "Distributors": "Kereskedelem",
+           "Packaging": "Csomagolás", "Leisure Products": "Szabadidő"}
 
 
-def fetch_info(tickers: list[str]) -> dict[str, dict[str, Any]]:
-    """Név, ágazat, piaci érték (yfinance info, tickerenként egy lekérés, párhuzamosan)."""
-    import yfinance as yf
-    from concurrent.futures import ThreadPoolExecutor
-
-    def one(t):
+def fetch_info(tickers: list[str], path) -> dict[str, dict[str, Any]]:
+    """Név, ágazat, piaci érték a Finnhub cégprofiljából (a Yahoo ezt 401-gyel tiltja).
+    Fájlba mentve; csak a hiányzókat kéri le, hetente frissít. 60 lekérés/perc."""
+    import json
+    import requests
+    from ..config import get_secret
+    from ..data.finnhub import finnhub_symbol
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if old and time.time() - path.stat().st_mtime > 7 * 86400:
+        old = {}
+    key = get_secret("FINNHUB_API_KEY")
+    if not key:
+        return old
+    for t in [t for t in tickers if t not in old]:
         try:
-            i = yf.Ticker(t).info
+            p = requests.get("https://finnhub.io/api/v1/stock/profile2",
+                             params={"symbol": finnhub_symbol(t), "token": key}, timeout=20).json()
         except Exception:  # noqa: BLE001 - hiányzó adat: üres mezők
-            return t, {}
-        return t, {"name": i.get("shortName") or i.get("longName"),
-                   "sector": SECTORS.get(i.get("sector"), i.get("sector")), "cap": i.get("marketCap")}
-    with ThreadPoolExecutor(8) as ex:
-        return dict(ex.map(one, tickers))
+            continue
+        cap = p.get("marketCapitalization")   # millió dollár
+        old[t] = {"name": p.get("name"), "sector": SECTORS.get(p.get("finnhubIndustry"), p.get("finnhubIndustry")),
+                  "cap": cap * 1e6 if cap else None}
+        time.sleep(1.1)
+    path.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    return old
 
 
 def fetch_daily(tickers: list[str], period: str = "3mo") -> pd.DataFrame:

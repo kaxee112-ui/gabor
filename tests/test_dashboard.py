@@ -272,3 +272,20 @@ def test_cloud_estimate_md_and_import(tmp_path, monkeypatch):
     cfg = load_config()
     cfg["data"]["cache_dir"] = str(tmp_path / "gep")
     assert server.Dashboard(cfg).store.load("2026-11-30")["target_date"] == "2026-11-30"   # a gépre átvéve
+
+
+def test_fetch_info_finnhub_cached(tmp_path, monkeypatch):
+    import requests
+    import tozsde.config as config
+    calls = []
+
+    class R:
+        def json(self):
+            return {"name": "Apple Inc", "finnhubIndustry": "Technology", "marketCapitalization": 3e6}
+    monkeypatch.setattr(config, "get_secret", lambda n: "k")
+    monkeypatch.setattr(requests, "get", lambda *a, **k: calls.append(1) or R())
+    monkeypatch.setattr(live.time, "sleep", lambda s: None)
+    f = tmp_path / "ceg.json"
+    info = live.fetch_info(["AAPL"], f)
+    assert info["AAPL"] == {"name": "Apple Inc", "sector": "Technológia", "cap": 3e12}
+    assert live.fetch_info(["AAPL"], f) == info and len(calls) == 1   # fájlból, újra nem kéri

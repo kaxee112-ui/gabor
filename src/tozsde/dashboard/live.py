@@ -194,8 +194,9 @@ def fetch_chart(ticker: str, tf: str) -> dict[str, Any]:
     period, interval = TIMEFRAMES[tf]
     sym = INDEX_SYMBOL.get(ticker, ticker)
 
-    def load():
-        h = yf.Ticker(sym).history(period=period, interval=interval, auto_adjust=False)
+    def load():  # napi gyertyáknál 1 év, hogy az alakzatokhoz legyen előzmény
+        h = yf.Ticker(sym).history(period="1y" if interval == "1d" else period, interval=interval,
+                                   auto_adjust=False)
         return chart_payload(ticker, tf, h)
     return CACHE.get(("chart", ticker, tf), 60 if tf in ("1m", "1D", "1W") else 900, load)
 
@@ -203,15 +204,29 @@ def fetch_chart(ticker: str, tf: str) -> dict[str, Any]:
 def chart_payload(ticker: str, tf: str, h: pd.DataFrame) -> dict[str, Any]:
     if h is None or h.empty:
         return {"ticker": ticker, "tf": tf, "points": []}
-    s = h["Close"].dropna()
+    from ..report.indicators import CANDLES, candle_patterns
+    h = h.dropna(subset=["Close"])
+    marks = pd.DataFrame()
+    if {"Open", "High", "Low"} <= set(h.columns) and TIMEFRAMES[tf][1] == "1d":
+        marks = candle_patterns(h.rename(columns=str.lower))
+        months = {"1M": 1, "6M": 6}.get(tf)
+        if months:
+            h = h[h.index > h.index[-1] - pd.DateOffset(months=months)]
+    s = h["Close"]
     base = None
     if tf in ("1m", "1D"):   # csak a legutolsó kereskedési nap, az előző zárásához mérve
         last_day = s.index[-1].date()
         before = s[s.index.date < last_day]
         base = float(before.iloc[-1]) if len(before) else None
         s = s[s.index.date == last_day]
-    vol = h["Volume"].reindex(s.index).fillna(0) if "Volume" in h else pd.Series(0, index=s.index)
-    pts = [[int(ts.timestamp() * 1000), round(float(v), 4), float(vol[ts])] for ts, v in s.items()]
-    return {"ticker": ticker, "tf": tf, "points": pts,
+    h = h.reindex(s.index)
+    col = lambda c: h[c].fillna(h["Close"]) if c in h else h["Close"]  # noqa: E731
+    vol = h["Volume"].fillna(0) if "Volume" in h else pd.Series(0, index=s.index)
+    pts = [[int(ts.timestamp() * 1000), round(float(v), 4), float(vol[ts]), round(float(col("Open")[ts]), 4),
+            round(float(col("High")[ts]), 4), round(float(col("Low")[ts]), 4)] for ts, v in s.items()]
+    # felismert gyertyaalakzatok: [pont sorszáma, név, irány]
+    mk = [[i, name, CANDLES[name]] for i, ts in enumerate(s.index) if ts in marks.index
+          for name in marks.columns[marks.loc[ts].to_numpy()]]
+    return {"ticker": ticker, "tf": tf, "points": pts, "marks": mk,
             "last": float(s.iloc[-1]), "first": base if base is not None else float(s.iloc[0]),
             "intraday": TIMEFRAMES[tf][1] != "1d"}

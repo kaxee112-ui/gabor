@@ -172,6 +172,21 @@ def test_chart_payload_1d_uses_previous_close():
     assert p["first"] == 10 and not p["intraday"]
 
 
+def test_chart_payload_daily_candles_and_marks():
+    i = pd.date_range(end="2026-12-02", periods=60, freq="B", tz=NY)
+    c = pd.Series(100.0, index=i)
+    o = c.copy()
+    c.iloc[-2], o.iloc[-2] = 95, 100      # piros nap
+    c.iloc[-1], o.iloc[-1] = 101, 94      # zöld, átfogja: bikás bekebelezés
+    c.iloc[-30:-3] = [100 - k * .5 for k in range(27)]   # előtte esés
+    o.iloc[-30:-3] = c.iloc[-30:-3] + .3
+    h = pd.DataFrame({"Open": o, "High": pd.concat([o, c], axis=1).max(axis=1) + .1,
+                      "Low": pd.concat([o, c], axis=1).min(axis=1) - .1, "Close": c}, index=i)
+    p = chart_payload("AAA", "1M", h)
+    assert len(p["points"][0]) == 6 and p["points"][-1][3] == 94
+    assert [len(p["points"]) - 1, "bikás bekebelezés", 1] in p["marks"]
+
+
 def test_server_overview_and_http(tmp_path, monkeypatch):
     from tozsde.config import load_config
     cfg = load_config()

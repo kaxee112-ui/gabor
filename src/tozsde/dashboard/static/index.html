@@ -112,7 +112,7 @@ svg{display:block;width:100%;height:auto}
 <script>
 const TF=[["1m","1 nap, 1 perc"],["1D","1 nap, 5 perc"],["1W","1 hét"],["1M","1 hónap"],["6M","6 hónap"],["1Y","1 év"]];
 const day=()=>S.tf==="1m"||S.tf==="1D";
-let S={t:"SPX",tf:"1D",own:new Set(),fresh:new Set(),brk:new Set(),stop:0.05,ov:null};
+let S={t:"SPX",tf:"1D",mode:"gyertya",own:new Set(),fresh:new Set(),brk:new Set(),stop:0.05,ov:null};
 const fmt=(x,d=2)=>x==null?"–":x.toLocaleString("hu-HU",{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=(x,d=1)=>x==null?"–":(x>0?"+":x<0?"−":"")+fmt(Math.abs(x*100),d)+"%";
 const cls=x=>x>0?"up":x<0?"down":"";
@@ -120,14 +120,16 @@ const tag=t=>(S.own.has(t)?'<span class="own">saját</span>':"")+(S.fresh.has(t)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function j(u){const r=await fetch(u);const d=await r.json();if(!r.ok)throw new Error(d.error||r.status);return d}
 
-function tfButtons(){document.getElementById("tf").innerHTML=TF.map(([k,l])=>`<button data-tf="${k}" aria-pressed="${S.tf===k}">${l}</button>`).join("")+(S.t!=="SPX"?`<button data-t="SPX" aria-pressed="false">← S&amp;P 500</button>`:"")}
+function tfButtons(){document.getElementById("tf").innerHTML=TF.map(([k,l])=>`<button data-tf="${k}" aria-pressed="${S.tf===k}">${l}</button>`).join("")+`<span style="flex:1"></span>`+["gyertya","vonal"].map(m=>`<button data-mode="${m}" aria-pressed="${S.mode===m}">${m==="gyertya"?"Gyertya":"Vonal"}</button>`).join("")+(S.t!=="SPX"?`<button data-t="SPX" aria-pressed="false">← S&amp;P 500</button>`:"")}
 
 const ema=(v,n)=>{const k=2/(n+1);let e=v[0];return v.map(x=>e=x*k+e*(1-k))};
 function drawChart(d,el=document.getElementById("chart"),mini=false){
   const p=d.points||[];
   if(p.length<2){el.innerHTML='<div class="empty">Ehhez az időtávhoz most nincs adat.</div>';return}
   const W=mini?600:900,H=mini?140:340,L=8,R=mini?58:74,T=12,B=mini?8:26;const v=p.map(x=>x[1]);
+  const cdl=!mini&&S.mode==="gyertya"&&p[0].length>5;
   let mn=Math.min(...v),mx=Math.max(...v);let stop=null;
+  if(cdl){mn=Math.min(...p.map(q=>q[5]));mx=Math.max(...p.map(q=>q[4]))}
   if(!mini&&S.t!=="SPX"){stop=d.last*(1-S.stop);mn=Math.min(mn,stop)}
   if(d.first!=null){mn=Math.min(mn,d.first);mx=Math.max(mx,d.first)}
   const pad=(mx-mn)*.08||1;mn-=pad;mx+=pad;
@@ -144,24 +146,29 @@ function drawChart(d,el=document.getElementById("chart"),mini=false){
   // mozgóátlag-szalag (EMA 5…40) és EMA 20 kiemelve
   let ma="";if(!mini)for(let n=5;n<=40;n+=5)ma+=`<path d="${line(ema(v,n))}" fill="none" stroke="#a35cff" stroke-width="1" opacity=".35"/>`;
   ma+=`<path d="${line(ema(v,20))}" fill="none" stroke="#f5a623" stroke-width="1.5"/>`;
+  let cd="";if(cdl){const bw=Math.max(1,(W-L-R)/p.length*.65);p.forEach((q,i)=>{const c=q[1]>=q[3]?"#22c08a":"#f0525f",X=x(i).toFixed(1),t=y(Math.max(q[1],q[3])),h=Math.max(1,y(Math.min(q[1],q[3]))-t);
+    cd+=`<line x1="${X}" x2="${X}" y1="${y(q[4]).toFixed(1)}" y2="${y(q[5]).toFixed(1)}" stroke="${c}"/><rect x="${(x(i)-bw/2).toFixed(1)}" y="${t.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"/>`})}
+  const mk={};(d.marks||[]).forEach(([i,n,dir])=>(mk[i]=mk[i]||[]).push([n,dir]));
+  let ms="";if(!mini)for(const i in mk){const u=mk[i].reduce((a,m)=>a+m[1],0)>=0,q=p[i],X=x(+i),Y=u?y(q[5]??q[1])+12:y(q[4]??q[1])-12;
+    ms+=`<path d="M${X-5} ${u?Y+6:Y-6} L${X+5} ${u?Y+6:Y-6} L${X} ${u?Y-2:Y+2} Z" fill="${u?"#22c08a":"#f0525f"}" stroke="#07090c"><title>${esc(mk[i].map(m=>m[0]).join(", "))}</title></path>`}
   let s="";if(stop){s=`<line x1="${L}" x2="${W-R}" y1="${y(stop)}" y2="${y(stop)}" stroke="#f0525f" stroke-dasharray="6 5" stroke-width="1.5"/><text x="${L+4}" y="${y(stop)-6}" font-size="12" fill="#f0525f">stop-loss (−${fmt(S.stop*100,0)}%): ${fmt(stop,2)}</text>`}
   let base="";if(d.first!=null&&day()&&!mini){base=`<line x1="${L}" x2="${W-R}" y1="${y(d.first)}" y2="${y(d.first)}" stroke="#7d8694" stroke-dasharray="2 4"/>`}
   const lx=x(p.length-1),ly=y(d.last),fs=mini?11:12;
   const ptag=`<line x1="${L}" x2="${W-R}" y1="${ly}" y2="${ly}" stroke="${tagc}" stroke-dasharray="1 3"/><rect x="${W-R+2}" y="${ly-9}" width="${R-4}" height="18" rx="2" fill="${tagc}"/><text x="${W-R+6}" y="${ly+4}" font-size="${fs}" fill="#05140d" font-weight="700" font-family="Consolas,monospace">${fmt(d.last,2)}</text>`;
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="árfolyam grafikon"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b7bff" stop-opacity=".45"/><stop offset="1" stop-color="#3b7bff" stop-opacity="0"/></linearGradient></defs>${g}${vb}${base}<path d="${path} L${lx} ${H-B} L${L} ${H-B} Z" fill="url(#${gid})"/>${ma}<path d="${path}" fill="none" stroke="#3b7bff" stroke-width="2"/>${s}${ptag}<g class="hov" visibility="hidden"><line class="hl" y1="${T}" y2="${H-B}" stroke="#7d8694"/><circle class="hc" r="4" fill="#3b7bff"/><text class="ht" y="${T+12}" font-size="13" fill="#d9dee6" font-family="Consolas,monospace"></text></g></svg>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="árfolyam grafikon"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b7bff" stop-opacity=".45"/><stop offset="1" stop-color="#3b7bff" stop-opacity="0"/></linearGradient></defs>${g}${vb}${base}${cdl?ma+cd:`<path d="${path} L${lx} ${H-B} L${L} ${H-B} Z" fill="url(#${gid})"/>${ma}<path d="${path}" fill="none" stroke="#3b7bff" stroke-width="2"/>`}${ms}${s}${ptag}<g class="hov" visibility="hidden"><line class="hl" y1="${T}" y2="${H-B}" stroke="#7d8694"/><circle class="hc" r="4" fill="#3b7bff"/><text class="ht" y="${T+12}" font-size="13" fill="#d9dee6" font-family="Consolas,monospace"></text></g></svg>`;
   if(mini)return;
   const sv=el.querySelector("svg"),hv=sv.querySelector(".hov");
   sv.onmousemove=ev=>{const r=sv.getBoundingClientRect(),vx=(ev.clientX-r.left)*W/r.width;
     const i=Math.max(0,Math.min(p.length-1,Math.round((vx-L)*(p.length-1)/(W-L-R)))),hx=x(i);
     sv.querySelector(".hl").setAttribute("x1",hx);sv.querySelector(".hl").setAttribute("x2",hx);
     sv.querySelector(".hc").setAttribute("cx",hx);sv.querySelector(".hc").setAttribute("cy",y(p[i][1]));
-    const t=sv.querySelector(".ht");t.textContent=`${fmt(p[i][1],2)}  ${tl(i)}`;
+    const t=sv.querySelector(".ht");t.textContent=(cdl?`Ny ${fmt(p[i][3],2)} M ${fmt(p[i][4],2)} A ${fmt(p[i][5],2)} Z ${fmt(p[i][1],2)}`:fmt(p[i][1],2))+`  ${tl(i)}`+(mk[i]?"  · "+mk[i].map(m=>m[0]).join(", "):"");
     t.setAttribute("x",hx>W/2?hx-8:hx+8);t.setAttribute("text-anchor",hx>W/2?"end":"start");hv.setAttribute("visibility","visible")};
   sv.onmouseleave=()=>hv.setAttribute("visibility","hidden");
   const ch=d.first?d.last/d.first-1:null;
   document.getElementById("cprice").textContent=fmt(d.last,2);
   const c=document.getElementById("cchg");c.textContent=pct(ch,2);c.className="num "+cls(ch);
-  document.getElementById("cinfo").innerHTML=`Max ${fmt(Math.max(...v),2)} · Min ${fmt(Math.min(...v),2)} · <span style="color:#f5a623">EMA 20</span> · <span style="color:#a35cff">EMA 5–40 szalag</span>`;
+  document.getElementById("cinfo").innerHTML=`Max ${fmt(Math.max(...v),2)} · Min ${fmt(Math.min(...v),2)} · <span style="color:#f5a623">EMA 20</span> · <span style="color:#a35cff">EMA 5–40 szalag</span>`+(d.marks&&d.marks.length?` · <span class="up">▲</span>/<span class="down">▼</span> gyertyaalakzat (tájékoztató)`:"");
   document.getElementById("cnote").textContent=day()?"Változás az előző záráshoz képest (szaggatott vonal).":"Változás az időtáv elejéhez képest.";
 }
 async function loadMinis(){const el=document.getElementById("minis");
@@ -235,8 +242,8 @@ function render(o){
 async function loadOverview(){try{const o=await j("/api/overview");render(o);S.ov=o}catch(e){document.getElementById("tape").textContent="A szerver nem válaszol. Fut még a fekete ablak? ("+e.message+")"}}
 
 document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if(h){const k=h.dataset.sort;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:k==="ticker"||k==="sector"?1:-1};if(S.ov)document.getElementById("stocks").innerHTML=stocksTable(S.ov.stocks);return}
-  const b=e.target.closest("[data-tf],[data-t]");if(!b)return;
-  if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
+  const b=e.target.closest("[data-tf],[data-t],[data-mode]");if(!b)return;
+  if(b.dataset.mode)S.mode=b.dataset.mode;if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
 loadOverview();loadChart();
 setInterval(loadOverview,60000);

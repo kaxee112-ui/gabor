@@ -5,6 +5,10 @@
 Ugyanaz a módszer, mint a kitörés-próbánál (backtest.breakout): jel a t napon,
 belépés t+1 nyitón, kilépés t+H zárón, oda-vissza költséggel. Esést jósló
 alakzatnál az a "jó", ha a vétel hozama a véletlen napoké alatt marad.
+
+Eredmény (2026-12-02, 80 részvény, 2018 óta): egyik alakzat sem ad megbízható
+előnyt; a 2022 előtti és utáni időszak gyakran ellentmond (pl. hajnalcsillag
+5 nap: +0,25% majd -0,75%). Csak tájékoztató címke, a becslésbe nem került.
 """
 from __future__ import annotations
 

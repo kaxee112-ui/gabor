@@ -285,3 +285,11 @@ def test_candle_patterns_no_lookahead_and_backtest():
     assert candle_patterns(df.iloc[:300]).equals(f.iloc[:300])
     t = summary({"X": forward(df, 0.0025)})
     assert t.loc["minden nap (véletlen)", "db"] == len(df) - 5
+
+
+def test_price_patterns_no_lookahead():
+    from tozsde.backtest.patterns import detect
+    p = 100 * np.exp(np.cumsum(np.random.default_rng(0).normal(0, 0.02, 1500)))
+    a, b = detect(p), detect(p[:1000])
+    assert sum(v.sum() for v in a.values()) > 0
+    assert all((a[k][:1000] == b[k]).all() for k in a)

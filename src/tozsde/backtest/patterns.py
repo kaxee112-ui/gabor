@@ -8,6 +8,11 @@ pivotot használ. Alakzat az utolsó 2-3 csúcs és mélypont viszonyából, a j
 amikor a záróár először áttöri a vonalat (nyakvonal, csatorna- vagy sávhatár).
 Belépés t+1 nyitón, kilépés t+H zárón, oda-vissza költséggel, a véletlen napokhoz mérve.
 Esést jósló alakzatnál az a "jó", ha a vétel hozama a véletlen napoké alatt marad.
+
+Eredmény (2026-12-03, 80 részvény, 2018 óta): a többség zaj. Mindkét időszakban a
+jó irányba csak az eső csatornából felfelé kitörés (+1,2% / 20 nap, 418 db) és a
+fej-váll (-1,5% / 20 nap, 119 db) mutatott, gyengén; az eső háromszög, a fordított
+fej-váll és az emelkedő háromszög inkább fordítva működött. A becslésbe nem került.
 """
 from __future__ import annotations
 

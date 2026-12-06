@@ -3,7 +3,7 @@
 Felhőben (GitHub, gép nélkül): python -m tozsde.dashboard --felho
 elkészíti a becslést a felho/ mappába (felho/BECSLES.md: tabletről nézhető).
 
-Tájékoztató eszköz, nem vételi / eladási jelzés.
+Tájékoztató eszköz: az ajánlás döntéstámogatás, nem garancia.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import logging
 
 import pandas as pd
 
-from .estimates import EstimateStore, is_trading_day, target_session
+from .estimates import EstimateStore, advice, is_trading_day, picks, record_text, target_session
 from .server import CLOUD_DIR, NY, Dashboard, serve
 
 
@@ -20,22 +20,25 @@ def pct(x) -> str:
     return "–" if x is None or x != x else f"{x * 100:+.1f}%".replace(".", ",")
 
 
-def write_md(est: dict, own: list[str]) -> None:
+def write_md(est: dict, own: list[str], n_picks: int = 3) -> None:
     t = pd.Timestamp(est["created_at"]).tz_convert("Europe/Budapest")
-    head = ["| Részvény | Becslés | Sáv | Indoklás |", "|---|---|---|---|"]
+    head = ["| Részvény | Jelzés | Becslés | Sáv | Indoklás |", "|---|---|---|---|---|"]
 
     def row(e):
         name = e["ticker"] + (" (saját)" if e["own"] else "")
-        return f"| {name} | {pct(e['center'])} | {pct(e['lo'])} … {pct(e['hi'])} | {e['reason']} |"
+        return f"| {name} | {advice(e)} | {pct(e['center'])} | {pct(e['lo'])} … {pct(e['hi'])} | {e['reason']} |"
 
     lines = [f"# Becslés: {est['target_date']}", "",
              f"Készült: {t:%Y-%m-%d %H:%M} (budapesti idő), "
              + ("nyitás előtt." if est["before_open"] else "KÉSŐI: nyitás után, nem számít a találati arányba."),
-             "", "Tájékoztató becslés, nem vételi / eladási jelzés. Változás a nyitóárhoz képest zárásig.",
+             "", "Tájékoztató ajánlás, nem garancia. Változás a nyitóárhoz képest zárásig.",
+             "", f"## Ajánlás: a {n_picks} legerősebb jelzés (heti 2-3 kötéshez)", *head,
+             *map(row, picks(est["all"], n_picks)),
+             "", record_text(est.get("record")),
              "", "## Várható nyertesek", *head, *map(row, est["winners"]),
              "", "## Várható vesztesek", *head, *map(row, est["losers"]),
              "", "## Saját részvények", *head, *(row(e) for e in est["all"] if e["ticker"] in own),
-             "", f"Nincs jelzés: {len(est['no_signal'])} részvény.", ""]
+             "", f"Tartás (nincs jelzés): {len(est['no_signal'])} részvény.", ""]
     (CLOUD_DIR.parent / "BECSLES.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -53,7 +56,7 @@ def cloud() -> int:
             print("A becslés nem sikerült:", app.status["message"] or "kevés részvényhez jött adat")
             app.store.path(day).unlink(missing_ok=True)
             return 1
-    write_md(app.store.load(day), app.own)
+    write_md(app.store.load(day), app.own, int((app.dash.get("estimate") or {}).get("picks", 3)))
     return 0
 
 

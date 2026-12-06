@@ -268,11 +268,26 @@ def _fresh_text(s: dict[str, Any]) -> str:
     return f"{n} db, {s['fresh_label']}"
 
 
+def _advice(header: dict[str, Any]):
+    """(ticker -> jelzés sor, kiemeltek, beválás szöveg) a becslésből; becslés nélkül üres."""
+    from ..dashboard.estimates import advice, picks, record_text
+    est = header.get("advice")
+    if not est:
+        return {}, [], ""
+    rows = {e["ticker"]: dict(e, advice=advice(e)) for e in est.get("all", [])}
+    return rows, picks(list(rows.values()), header.get("picks", 3)), record_text(est.get("record"))
+
+
 def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
+    adv, top, rec = _advice(header)
     L = [f"NAPI DÖNTÉSTÁMOGATÓ JELENTÉS – {header['generated']}",
          f"Árfolyam: a {header['price_date']} zárásig | hangulatmodell: {header['model']}",
-         "", "FONTOS: ez nem vételi / eladási jelzés."]
+         "", "FONTOS: az ajánlás tájékoztató, nem garancia."]
     L += [f"  {x}" for x in header["note"]]
+    if top:
+        L += ["", f"AJÁNLÁS ({header['advice']['target_date']}, a legerősebb {len(top)} jelzés):"]
+        L += [f"  {e['ticker']}: {e['advice']} ({_pct(e['center'])}) – {e['reason']}" for e in top]
+        L.append(f"  {rec}")
     L.append("")
     for r in reports:
         if r.error:
@@ -284,6 +299,8 @@ def render_text(reports: list[TickerReport], header: dict[str, Any]) -> str:
             (" [KITÖRÉS?]" if r.breakout else "")
         L.append(f"■ {r.ticker}{tag}  {_num(p['close'])} USD  (1 nap {_pct(p['chg_1d'])}, "
                  f"1 hét {_pct(p['chg_1w'])}, 1 hónap {_pct(p['chg_1m'])})")
+        if r.ticker in adv:
+            L.append(f"  Jelzés: {adv[r.ticker]['advice']} – {adv[r.ticker]['reason']}")
         L.append(f"  Hírhangulat: {_z_text(s)} | hírek: {_num(s['news_count'], 0)} "
                  f"(szokásos {_num(s['news_baseline'], 0)}), "
                  f"{'megbízható' if s['reliable'] else 'NEM megbízható'}")
@@ -342,6 +359,7 @@ tr.ownrow td{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 border:1px solid var(--warn);color:var(--warn);margin-left:6px;vertical-align:middle}
 .brk{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:999px;
 border:1px solid var(--pos);color:var(--pos);margin-left:6px;vertical-align:middle}
+.buy{color:var(--pos);font-weight:600}.sell{color:var(--neg);font-weight:600}
 .flags{margin:8px 0 0;padding:8px 10px;background:var(--warnbg);border-radius:8px;color:var(--warn)}
 .heads{margin:8px 0 0;padding:0;list-style:none;font-size:14px}.heads li{margin:3px 0}
 .heads a{color:inherit}
@@ -358,8 +376,16 @@ def _sent_cls(label: str) -> str:
     return {"szokatlanul pozitív": "pos", "szokatlanul negatív": "neg"}.get(label, "")
 
 
+def _adv_html(a: dict[str, Any] | None) -> str:
+    if not a:
+        return "–"
+    c = {"vétel ajánlott": "buy", "eladás ajánlott": "sell"}.get(a["advice"], "muted")
+    return f"<span class='{c}'>{html.escape(a['advice'])}</span>"
+
+
 def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
     e = html.escape
+    adv, top, rec = _advice(header)
     rows, cards = [], []
     for r in reports:
         badge = ("<span class='own'>saját</span>" if r.own else "") + \
@@ -367,7 +393,7 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
             ("<span class='brk'>kitörés?</span>" if r.breakout else "")
         trc = " class='ownrow'" if r.own else ""
         if r.error:
-            rows.append(f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td colspan='8' class='neg'>"
+            rows.append(f"<tr{trc}><td><b>{e(r.ticker)}</b>{badge}</td><td colspan='9' class='neg'>"
                         f"Hiba, kimaradt: {e(r.error)}</td></tr>")
             continue
         p, s = r.price, r.sentiment
@@ -379,7 +405,8 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
             f"<td>{e(p['trend'])}</td><td>{e(p['vol_level'])}</td>"
             f"<td class='{_sent_cls(s['label'])}'>{e(_z_text(s))}{rel}</td>"
             f"<td class='{_sent_cls(s['fresh_label'])}'>{e(_fresh_text(s))}</td>"
-            f"<td>{len(r.flags) or '–'}</td></tr>")
+            f"<td>{len(r.flags) or '–'}</td><td title='{e(adv.get(r.ticker, {}).get('reason', ''))}'>"
+            f"{_adv_html(adv.get(r.ticker))}</td></tr>")
 
         heads = "".join(
             f"<li><span class='{cls}'>{sign}</span> "
@@ -396,6 +423,7 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
 <section class="card{' owncard' if r.own else ''}"><div class="top"><h2>{e(r.ticker)}{badge}</h2>
 <span class="num">{_num(p['close'])} USD <span class="{_cls(p['chg_1d'])}">{_pct(p['chg_1d'])}</span></span></div>
 <dl>
+{f"<dt>Jelzés</dt><dd>{_adv_html(adv[r.ticker])} · {e(adv[r.ticker]['reason'])}</dd>" if r.ticker in adv else ""}
 <dt>Hírhangulat</dt><dd class="{_sent_cls(s['label'])}">{e(_z_text(s))}</dd>
 <dt>Hírek (utolsó nap)</dt><dd>{_num(s['news_count'], 0)} db (szokásos {_num(s['news_baseline'], 0)}),
  {'megbízható' if s['reliable'] else '<span class="warn">nem megbízható</span>'}</dd>
@@ -412,6 +440,15 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
 </dl>{flags}<ul class="heads">{heads}</ul></section>""")
 
     note = "".join(f"<li>{e(x)}</li>" for x in header["note"])
+    pick = ""
+    if top:
+        trs = "".join(f"<tr><td><b>{e(x['ticker'])}</b>{'<span class=own>saját</span>' if x['own'] else ''}</td>"
+                      f"<td>{_adv_html(x)}</td><td class='num {_cls(x['center'])}'>{_pct(x['center'])}</td>"
+                      f"<td>{e(x['reason'])}</td></tr>" for x in top)
+        pick = (f"<h2>Ajánlás {e(header['advice']['target_date'])}: a legerősebb {len(top)} jelzés</h2>"
+                f"<p class='sub'>Heti 2-3 kötéshez. Eladás csak saját részvényre. {e(rec)}</p>"
+                f"<div class='tablewrap'><table><thead><tr><th>Részvény</th><th>Jelzés</th>"
+                f"<th class='num'>Becslés</th><th>Indoklás</th></tr></thead><tbody>{trs}</tbody></table></div>")
     return f"""<!doctype html>
 <html lang="hu"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -420,11 +457,12 @@ def render_html(reports: list[TickerReport], header: dict[str, Any]) -> str:
 <h1>Napi döntéstámogató jelentés</h1>
 <p class="sub">Készült: {e(header['generated'])} · Árfolyam: a {e(header['price_date'])} zárásig ·
 Hangulatmodell: {e(header['model'])}</p>
-<div class="note"><b>Ez nem vételi vagy eladási jelzés.</b><ul>{note}</ul></div>
+<div class="note"><b>Az ajánlás tájékoztató, nem garancia.</b><ul>{note}</ul></div>
+{pick}
 <div class="tablewrap"><table>
 <thead><tr><th>Részvény</th><th class="num">Ár (USD)</th><th class="num">1 nap</th>
 <th class="num">1 hónap</th><th>Trend</th><th>Volatilitás</th><th>Hírhangulat (utolsó nap)</th>
-<th>Friss hírek (éjszaka)</th><th>Figyelendő</th></tr></thead>
+<th>Friss hírek (éjszaka)</th><th>Figyelendő</th><th>Jelzés</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 <div class="cards">{''.join(cards)}</div>
 <footer>

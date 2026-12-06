@@ -134,8 +134,8 @@ def test_render_contains_disclaimer_and_tickers():
               "note": report_settings(cfg)["backtest_note"], "stop_pct": 0.05, "atr_mult": 2.0,
               "lookback": 60, "change_days": 5, "news_source": "Finnhub"}
     txt, page = render_text([r], header), render_html([r], header)
-    assert "nem vételi / eladási jelzés" in txt and "AAA" in txt
-    assert "Ez nem vételi vagy eladási jelzés" in page and "<b>AAA</b>" in page
+    assert "nem garancia" in txt and "AAA" in txt
+    assert "nem garancia" in page and "<b>AAA</b>" in page
     assert "+9,2%" in page  # a backtest őszinte összefoglalója benne van
 
 

@@ -219,7 +219,7 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         html = urllib.request.urlopen(base + "/").read().decode("utf-8")
-        assert "Tájékoztató becslés" in html and "nem vételi vagy eladási jelzés" in html
+        assert "Tájékoztató becslés" in html and "nem garancia" in html
         c = json.loads(urllib.request.urlopen(base + "/api/chart?t=AAA&tf=1W").read())
         assert c["tf"] == "1W"
         with pytest.raises(urllib.error.HTTPError) as e:
@@ -259,6 +259,24 @@ def test_learn_slowly_from_closed_days_only(tmp_path):
     assert e["center"] == pytest.approx(w["pre_weight"] * e["pre"] + w["sent_weight"] * e["vol_d"] * e["z"])
 
 
+def test_advice_picks_and_record(tmp_path):
+    from tozsde.dashboard.estimates import advice_record, picks, record_text
+    est = make_estimates(rows(), ts("2026-11-26 20:00"))
+    adv = {e["ticker"]: e["advice"] for e in est["all"]}
+    assert adv == {"AAA": "eladás ajánlott", "BBB": "vétel ajánlott", "CCC": "tartás", "DDD": "tartás"}
+    assert [e["ticker"] for e in picks(est["all"])] == ["BBB"]   # AAA eladás, de nem saját
+    st = EstimateStore(tmp_path)
+    st.save_first(est)
+    daily = pd.DataFrame({"AAA": [100, 98], "BBB": [100, 101], "CCC": [100, 100]},
+                         index=pd.to_datetime(["2026-11-25", "2026-11-27"]))
+    assert advice_record(st, daily, ts("2026-11-27 12:00"), 0.0025)["days"] == 0   # még nem zárt
+    r = advice_record(st, daily, ts("2026-11-27 17:00"), 0.0025)
+    assert r["days"] == 1 and r["all"]["n"] == 2 and r["all"]["hits"] == 2
+    assert r["all"]["net"] == pytest.approx(0.015 - 0.0025) and r["picks"]["n"] == 1
+    assert r["hold"] == pytest.approx(-0.01 / 3)
+    assert "2/2" in record_text(r) and "+9,2%" in record_text(r)
+
+
 def test_cloud_estimate_md_and_import(tmp_path, monkeypatch):
     from tozsde.dashboard import __main__ as cli
     from tozsde.config import load_config
@@ -268,7 +286,8 @@ def test_cloud_estimate_md_and_import(tmp_path, monkeypatch):
     EstimateStore(cli.CLOUD_DIR).save_first(est)
     cli.write_md(est, ["BBB"])
     md = (tmp_path / "felho" / "BECSLES.md").read_text(encoding="utf-8")
-    assert "Becslés: 2026-11-30" in md and "| AAA | -1,5% |" in md and "BBB (saját)" in md
+    assert "Becslés: 2026-11-30" in md and "| AAA | eladás ajánlott | -1,5% |" in md
+    assert "| BBB (saját) | vétel ajánlott |" in md and "még nincs lezárt nap" in md
     cfg = load_config()
     cfg["data"]["cache_dir"] = str(tmp_path / "gep")
     assert server.Dashboard(cfg).store.load("2026-11-30")["target_date"] == "2026-11-30"   # a gépre átvéve

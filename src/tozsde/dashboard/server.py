@@ -22,8 +22,8 @@ import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
 from . import live
-from .estimates import (EstimateStore, compare, is_trading_day, hit_rate, learn, make_estimates, session_open,
-                        target_session)
+from .estimates import (EstimateStore, advice, advice_record, compare, hit_rate, is_trading_day, learn,
+                        make_estimates, picks, record_text, session_open, target_session)
 
 STATIC = Path(__file__).parent / "static"
 NY = live.NY
@@ -38,6 +38,12 @@ def _clean(x: Any) -> Any:
     if isinstance(x, (list, tuple)):
         return [_clean(v) for v in x]
     return x
+
+
+def trade_cost(cfg: dict[str, Any]) -> float:
+    """Egy oda-vissza kötés költsége törtként (jutalék és csúszás két oldalon + spread)."""
+    b = cfg.get("backtest") or {}
+    return (2 * b.get("commission_bps", 5) + b.get("spread_bps", 5) + 2 * b.get("slippage_bps", 5)) / 1e4
 
 
 CLOUD_DIR = PROJECT_ROOT / "felho" / "becslesek"
@@ -81,31 +87,41 @@ class Dashboard:
         try:
             from ..report.__main__ import collect_reports, write_report
             reports, model, strategy, news_name = collect_reports(self.cfg, self.tickers, now)
-            write_report(self.cfg, reports, model, strategy, news_name, now)
-            pre = {}
+            est = None
             try:
-                pre = live.premarket(live.fetch_intraday(self.tickers, prepost=True), now)
-            except Exception:  # noqa: BLE001 - nyitás előtti adat nélkül is megy
-                pass
-            rows = [{"ticker": r.ticker, "own": r.own, "vol": r.price.get("vol"),
-                     "fresh_z": r.sentiment.get("fresh_z"), "z": r.sentiment.get("z"),
-                     "reliable": r.sentiment.get("reliable"), "trend": r.price.get("trend"),
-                     "fresh_count": r.sentiment.get("fresh_count"), "pre": pre.get(r.ticker)}
-                    for r in reports if not r.error]
-            st = self.dash.get("estimate") or {}
-            try:  # zárás utáni tanulás: csak a már lezárt napokból
-                lw = learn(self.store, live.fetch_daily(self.tickers, "1y"), now, st)
-            except Exception:  # noqa: BLE001 - tanulás nélkül az alapsúlyokkal megy
-                lw = {}
-            est = make_estimates(rows, pd.Timestamp.now(tz=NY), {**st, **lw})
-            est["learned"] = lw
-            est["breakout"] = [{"ticker": r.ticker, "reason": r.breakout} for r in reports if r.breakout]
-            est["candles"] = [{"ticker": r.ticker, "reason": r.candles} for r in reports if r.candles]
-            self.store.save_first(_clean(est))
-            self.status = {"state": "kész", "message": ""}
+                est = self.store.save_first(_clean(self._estimate(reports, now)))
+                self.status = {"state": "kész", "message": ""}
+            finally:  # a napi jelentés akkor is elkészül, ha a becslés nem
+                write_report(self.cfg, reports, model, strategy, news_name, now, advice=est)
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
             self.status = {"state": "hiba", "message": f"a becslés nem sikerült: {e}"}
+
+    def _estimate(self, reports, now: pd.Timestamp) -> dict[str, Any]:
+        pre = {}
+        try:
+            pre = live.premarket(live.fetch_intraday(self.tickers, prepost=True), now)
+        except Exception:  # noqa: BLE001 - nyitás előtti adat nélkül is megy
+            pass
+        rows = [{"ticker": r.ticker, "own": r.own, "vol": r.price.get("vol"),
+                 "fresh_z": r.sentiment.get("fresh_z"), "z": r.sentiment.get("z"),
+                 "reliable": r.sentiment.get("reliable"), "trend": r.price.get("trend"),
+                 "fresh_count": r.sentiment.get("fresh_count"), "pre": pre.get(r.ticker)}
+                for r in reports if not r.error]
+        st = self.dash.get("estimate") or {}
+        daily, lw = None, {}
+        try:  # zárás utáni tanulás: csak a már lezárt napokból
+            daily = live.fetch_daily(self.tickers, "1y")
+            lw = learn(self.store, daily, now, st)
+        except Exception:  # noqa: BLE001 - tanulás nélkül az alapsúlyokkal megy
+            pass
+        est = make_estimates(rows, pd.Timestamp.now(tz=NY), {**st, **lw})
+        est["learned"] = lw
+        est["record"] = None if daily is None else advice_record(
+            self.store, daily, now, trade_cost(self.cfg), int(st.get("picks", 3)))
+        est["breakout"] = [{"ticker": r.ticker, "reason": r.breakout} for r in reports if r.breakout]
+        est["candles"] = [{"ticker": r.ticker, "reason": r.candles} for r in reports if r.candles]
+        return est
 
     def shown_estimate_day(self, now: pd.Timestamp) -> str:
         """Napközben és zárás után a mai becslés látszik (a valósággal),
@@ -141,6 +157,7 @@ class Dashboard:
         out["movers"] = mv
         day = self.shown_estimate_day(now)
         est = self.store.load(day)
+        all_ = [dict(e, advice=advice(e)) for e in (est or {}).get("all", [])]
         if est:
             actual = {}
             if mv.get("session_date") == day:
@@ -150,6 +167,9 @@ class Dashboard:
                                "summary": est.get("summary"), "no_signal": est.get("no_signal", []),
                                "learned": est.get("learned"), "breakout": est.get("breakout", []),
                                "candles": est.get("candles", []),
+                               "picks": picks(all_, int((self.dash.get("estimate") or {}).get("picks", 3))),
+                               "own_advice": [e for e in all_ if e["ticker"] in self.own],
+                               "record": record_text(est.get("record")),
                                "losers": compare({"losers": est.get("losers", [])}, actual),
                                "winners": compare({"winners": est.get("winners", [])}, actual)}
         else:
@@ -158,11 +178,11 @@ class Dashboard:
             vol = live.day_volume(live.fetch_intraday(self.tickers, field="Volume"))
         except Exception:  # noqa: BLE001
             vol = {}
-        sig = {e["ticker"]: e for e in (est or {}).get("all", [])}
+        sig = {e["ticker"]: e for e in all_}
         cur, prev = mv.get("current", {}), mv.get("prev_close", {})
         out["stocks"] = [{"ticker": t, **self.info.get(t, {}), "volume": vol.get(t),
                           "price": cur.get(t, {}).get("price", prev.get(t)), "chg": cur.get(t, {}).get("chg"),
-                          "est": {k: sig[t].get(k) for k in ("center", "lo", "hi", "signal")} if t in sig else None}
+                          "est": {k: sig[t].get(k) for k in ("center", "lo", "hi", "signal", "advice")} if t in sig else None}
                          for t in self.tickers]
         try:
             daily = live.fetch_daily(self.tickers, "1y")  # az "összes" találati arányhoz

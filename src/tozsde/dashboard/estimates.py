@@ -1,7 +1,8 @@
-"""A böngészős felület "várható vesztesek / nyertesek" becslése és a találati arány.
+"""A böngészős felület "várható vesztesek / nyertesek" becslése, a belőle adott
+"vétel ajánlott / eladás ajánlott / tartás" jelzés és a találati arány.
 
-Tájékoztató becslés, NEM megbízható előrejelzés és nem vételi / eladási jelzés:
-a backtest szerint a hírhangulatból nem jött ki kimutatható előny.
+Tájékoztató ajánlás, NEM garancia: a backtest szerint a hírhangulatból nem jött
+ki kimutatható előny a sima tartással szemben.
 
 Look-ahead védelem:
     * A becslés a célnap nyitása (9:30 New York) ELŐTT készül, és időbélyeggel
@@ -39,6 +40,7 @@ DEFAULTS = {
     "band_width": 0.5,     # w: a sáv fél szélessége napi volatilitás-egységben
     "z_clip": 2.0,
     "top_n": 5,            # ennyi várható vesztes / nyertes
+    "picks": 3,            # ennyi kiemelt ajánlás (heti 2-3 kötés)
     "min_news": 5,         # ennél kevesebb friss hír: "kevés hír" (az indoklásban ellene szól)
     "learn_window": 20,    # ennyi utolsó lezárt napból tanul (0 = nem tanul)
     "learn_min_days": 5,   # ennél kevesebb lezárt napnál az alapsúlyok maradnak
@@ -145,6 +147,8 @@ def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
     n = int(st["top_n"])
     losers = [e for e in strong if e["center"] < 0][:n]
     winners = [e for e in reversed(strong) if e["center"] > 0][:n]
+    for e in items:
+        e["advice"] = advice(e)
     target = target_session(now)
     zs = [e["z"] for e in items]
     return {
@@ -156,6 +160,71 @@ def make_estimates(rows: Iterable[dict[str, Any]], now: pd.Timestamp,
         "summary": {"mean_z": sum(zs) / len(zs) if zs else math.nan,
                     "news": sum(e["fresh_count"] for e in items), "tickers": len(items)},
     }
+
+
+def advice(e: dict[str, Any]) -> str:
+    if not e.get("signal"):
+        return "tartás"
+    return "vétel ajánlott" if e["center"] > 0 else "eladás ajánlott"
+
+
+def picks(items: list[dict[str, Any]], n: int = 3) -> list[dict[str, Any]]:
+    """A legerősebb n jelzés (becslés / napi volatilitás). Eladás csak saját
+    részvényre, mert ami nincs meg, azt nem lehet eladni."""
+    ok = [e for e in items if e.get("signal") and _f(e.get("vol_d")) > 0
+          and (e["center"] > 0 or e.get("own"))]
+    return sorted(ok, key=lambda e: -abs(e["center"]) / e["vol_d"])[:n]
+
+
+def advice_record(store: "EstimateStore", daily_close: pd.DataFrame, now: pd.Timestamp,
+                  cost: float, n_picks: int = 3) -> dict[str, Any]:
+    """Hogyan vált be eddig a jelzés: a lezárt, nyitás előtt mentett becslésekből
+    (look-ahead nincs). Vétel: a napi változás, eladás: annak ellentettje,
+    mindkettőből levonva egy kötés költségét. Összevetés: mindent tartva."""
+    sig, top, hold, days = [], [], [], 0
+    for _, est, r in _closed(store, daily_close, now):
+        items = est.get("all", [])
+        best = {e["ticker"] for e in picks(items, n_picks)}
+        used = False
+        for e in items:
+            a = _f(r.get(e["ticker"]))
+            if math.isnan(a):
+                continue
+            hold.append(a)
+            if e.get("signal"):
+                g = a if e["center"] > 0 else -a
+                sig.append(g)
+                used = True
+                if e["ticker"] in best:
+                    top.append(g)
+        days += used
+
+    def s(x):
+        return {"n": len(x), "hits": sum(g > 0 for g in x),
+                "net": sum(x) / len(x) - cost if x else None}
+    return {"days": days, "cost": cost, "all": s(sig), "picks": s(top),
+            "hold": sum(hold) / len(hold) if hold else None}
+
+
+BACKTEST_NOTE = ("Backtest (49 részvény, 1 év, költségekkel): a hírhangulat +0,7%, "
+                 "a sima tartás +9,2%, vagyis eddig egyik jel sem verte a tartást.")
+
+
+def record_text(rec: dict[str, Any] | None) -> str:
+    """Rövid magyar összefoglaló az advice_record eredményéből."""
+    def p(x):
+        return f"{x * 100:+.2f}%".replace(".", ",")
+    if not rec or not rec["all"]["n"]:
+        return "Eddigi beválás: még nincs lezárt nap a jelzéssel. " + BACKTEST_NOTE
+    a, t = rec["all"], rec["picks"]
+    out = (f"Eddigi beválás ({rec['days']} lezárt nap, kötésenként {p(rec['cost'])[1:]} költséggel): "
+           f"a jelzések {a['hits']}/{a['n']} esetben mutattak jó irányt ({a['hits'] / a['n']:.0%}), "
+           f"átlag nettó {p(a['net'])} kötésenként")
+    if t["n"]:
+        out += f"; a kiemeltek {t['hits']}/{t['n']}, átlag nettó {p(t['net'])}"
+    if rec["hold"] is not None:
+        out += f"; mindent tartva átlag {p(rec['hold'])} naponta"
+    return out + ". " + BACKTEST_NOTE
 
 
 class EstimateStore:

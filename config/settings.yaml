@@ -176,7 +176,7 @@ report:
     - "A jelentés arra való, hogy lásd, hol történt valami szokatlan (hírek, árfolyam, kockázat), és hová érdemes közelebbről ránézni. A döntés a tiéd."
 
 # Böngészős felület (Kereskedőpult): python -m tozsde.dashboard --open (vagy felulet.cmd).
-# A becslés TÁJÉKOZTATÓ, nem megbízható előrejelzés és nem vételi / eladási jelzés.
+# A becslés és a belőle adott „vétel / eladás ajánlott / tartás” jelzés TÁJÉKOZTATÓ, nem garancia.
 dashboard:
   snapshot_minutes: 5    # a nyitás után ennyi perccel nézi az esőket / emelkedőket
   movers: 6              # ennyi esőt és emelkedőt mutat
@@ -186,6 +186,7 @@ dashboard:
     band_width: 0.5      # a becsült sáv fél szélessége (napi volatilitás-egységben)
     z_clip: 2.0
     top_n: 5             # ennyi várható vesztes és nyertes
+    picks: 3             # ennyi kiemelt ajánlás (heti 2-3 kötés); eladás csak saját részvényre
     min_news: 5          # ennél kevesebb friss hír: az indoklásban „kevés friss hír”
     # Tanulás zárás után: a két súlyt a lezárt napok tévedéseiből igazítja.
     # Csak lezárt napokból (look-ahead nincs), lassan, korlátok közt (overfitting ellen).

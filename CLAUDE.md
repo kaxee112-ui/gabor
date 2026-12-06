@@ -23,7 +23,8 @@ A tulajdonos nem fejlesztő, magyarul kommunikálunk; minden szöveg a felülete
 - Look-ahead tilos: pontos időbélyegek, `shift(1)` / `merge_asof(direction="backward")`.
 - Költség, spread, slippage mindig benne; mutatók: Sharpe, Sortino, Max Drawdown, Profit Factor.
 - A `.env`-et soha ne nyisd meg és ne commitold.
-- A becslés és a jelentés tájékoztató; a „nem vételi / eladási jelzés” szöveg maradjon kint.
+- A becslés és a jelentés tájékoztató. A „vétel ajánlott / eladás ajánlott / tartás” jelzés
+  (Gábor kérése, 2026-12) mellett mindig maradjon kint, hogy nem garancia, és az eddigi beválás.
 - Tőzsdei ünnepnapok: `dashboard/estimates.py` `HOLIDAYS`, évente bővíteni (most 2027 végéig).
 
 ## Eddigi eredmény

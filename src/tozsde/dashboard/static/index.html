@@ -97,8 +97,9 @@ svg{display:block;width:100%;height:auto}
     </div>
   </div>
 
+  <section class="box" style="margin-top:10px"><h3>Ajánlás · heti 2-3 kötéshez<span class="estbadge">TÁJÉKOZTATÓ, NEM GARANCIA</span></h3><div class="small" id="recnote"></div><div class="pair" style="margin-top:6px"><div><div class="small"><b>A legerősebb jelzések</b> (eladás csak saját részvényre)</div><div class="tscroll" id="picks"></div></div><div><div class="small"><b>Saját részvények</b></div><div class="tscroll" id="ownadv"></div></div></div></section>
   <section class="box" style="margin-top:10px"><h3>Saját részvények · 1 hónap</h3><div class="grid4" id="minis"></div></section>
-  <section class="box" style="margin-top:10px"><h3>Részvények<span class="estbadge">BECSLÉS OSZLOP: TÁJÉKOZTATÓ</span></h3><div class="small">Kattints egy sorra a grafikonért, vagy egy oszlopcímre a rendezéshez. A becslés oszlop a saját hírhangulat-becslésünk iránya a célnapra, nem vételi vagy eladási jelzés.</div><div class="stocks" id="stocks"></div></section>
+  <section class="box" style="margin-top:10px"><h3>Részvények<span class="estbadge">BECSLÉS OSZLOP: TÁJÉKOZTATÓ</span></h3><div class="small">Kattints egy sorra a grafikonért, vagy egy oszlopcímre a rendezéshez. A jelzés oszlop a saját hírhangulat-becslésünkből jön a célnapra: tájékoztató, nem garancia.</div><div class="stocks" id="stocks"></div></section>
 
   <div class="pair">
     <section class="box"><h3>Várható vesztesek<span class="estbadge">BECSLÉS</span></h3><div class="small" id="estinfo1"></div><div class="tscroll" id="elosers"></div></section>
@@ -106,7 +107,7 @@ svg{display:block;width:100%;height:auto}
   </div>
   <section class="box" style="margin-top:10px"><h3>Kitörés-gyanús részvények<span class="estbadge">FIGYELMEZTETÉS</span></h3><div class="small">Szűk ársáv az elmúlt fél évhez képest, és az ár a 20 napos csúcs közelében (a legutolsó zárásig). Gyakran hamis jelzés, a nagy mozgás iránya sem biztos. A próba (80 részvény, 2018 óta, költségekkel) szerint a jelölés után 10 nappal átlagosan nem volt jobb a hozam, mint egy véletlen napon (+0,2% vs +0,6%).</div><div class="tscroll" id="brk"></div></section>
   <section class="box" style="margin-top:10px"><h3>Gyertyaalakzatok<span class="estbadge">TÁJÉKOZTATÓ</span></h3><div class="small" id="cdlnote">Az utolsó lezárt nap japán gyertyaalakzatai és EMA20/50 keresztezései (↑ emelkedést, ↓ esést „jósol” a szakirodalom). A próba (80 részvény, 2018 óta, költségekkel) szerint egyik sem ad megbízható előnyt: a véletlen naphoz képest 5 nap alatt jellemzően ±0,3%-on belül, és sok esést jósló alakzat után inkább emelkedett az ár. A legstabilabb a bikás harami (+0,3% mindkét időszakban), de ez is kicsi.</div><div class="tscroll" id="cdl"></div></section>
-  <div class="warn"><b>Tájékoztató becslés, nem megbízható előrejelzés.</b> A korábbi tesztek szerint a hírekből nem jött ki kimutatható előny. Ez nem vételi vagy eladási jelzés. Az árak ingyenes forrásból jönnek, kb. 15 perc késéssel.</div>
+  <div class="warn"><b>Tájékoztató becslés, nem megbízható előrejelzés.</b> A korábbi tesztek szerint a hírekből nem jött ki kimutatható előny. A „vétel / eladás ajánlott” jelzés döntéstámogatás, nem garancia. Az árak ingyenes forrásból jönnek, kb. 15 perc késéssel.</div>
 </div>
 
 <script>
@@ -177,13 +178,15 @@ async function loadMinis(){const el=document.getElementById("minis");
     const ch=d.first?d.last/d.first-1:null,m=document.getElementById("mc"+t);m.textContent=pct(ch,2);m.className="num "+cls(ch)}catch(e){}}}
 const COLORS=["#3b7bff","#22c08a","#f5a623","#a35cff","#f0525f","#14b8c4","#e0679f","#8a94a6"];
 const big=(x,u="")=>x==null?"–":x>=1e12?fmt(x/1e12,2)+" ezer Mrd"+u:x>=1e9?fmt(x/1e9,1)+" Mrd"+u:x>=1e6?fmt(x/1e6,2)+" M"+u:fmt(x,0)+u;
-function estLabel(e){if(!e||!e.signal)return '<span class="muted">– nincs jelzés</span>';
-  const u=e.center>0,strong=u?e.lo>0:e.hi<0;return `<span class="${u?"up":"down"}">${u?(strong?"⏶⏶ Erős emelkedés":"⏶ Emelkedés"):(strong?"⏷⏷ Erős esés":"⏷ Esés")}</span>`}
+function estLabel(e){if(!e||!e.signal)return '<span class="muted">tartás</span>';
+  const u=e.center>0;return `<span class="${u?"up":"down"}">${u?"⏶ vétel ajánlott":"⏷ eladás ajánlott"}</span>`}
+function advTable(list){if(!list||!list.length)return '<div class="empty">Most nincs elég erős jelzés (vagy a becslés még készül).</div>';
+  return `<table>${list.map(r=>`<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0"><td><b>${r.ticker}</b>${tag(r.ticker)}<div class="small">${esc(r.reason)}</div></td><td>${estLabel(r)}</td><td class="r num ${cls(r.center)}">${pct(r.center)}</td></tr>`).join("")}</table>`}
 let SORT={k:"cap",d:-1};
 function stocksTable(list){if(!list||!list.length)return '<div class="empty">Még nincs adat.</div>';
   const val=r=>SORT.k==="est"?(r.est&&r.est.signal?r.est.center:null):r[SORT.k];
   list=[...list].sort((a,b)=>{const x=val(a),y=val(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*SORT.d});
-  const H=[["ticker","Részvény",""],["price","Ár","r"],["chg","Változás","r"],["volume","Forgalom (db)","r"],["cap","Piaci érték","r"],["sector","Ágazat",""],["est","Becslés",""]];
+  const H=[["ticker","Részvény",""],["price","Ár","r"],["chg","Változás","r"],["volume","Forgalom (db)","r"],["cap","Piaci érték","r"],["sector","Ágazat",""],["est","Jelzés",""]];
   return `<table><tr>${H.map(([k,l,c])=>`<th class="${c}" data-sort="${k}">${l}${SORT.k===k?(SORT.d>0?" ▲":" ▼"):""}</th>`).join("")}</tr>${list.map(r=>{
     const col=COLORS[[...r.ticker].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
     return `<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0"><td><span class="logo" style="background:${col}">${r.ticker[0]}</span><span class="tk">${r.ticker}</span>${esc(r.name||"")}${tag(r.ticker)}</td><td class="r num">${fmt(r.price,2)} <span class="small">USD</span></td><td class="r num ${cls(r.chg)}">${pct(r.chg,2)}</td><td class="r num">${big(r.volume)}</td><td class="r num">${big(r.cap," $")}</td><td>${esc(r.sector||"–")}</td><td>${estLabel(r.est)}</td></tr>`}).join("")}</table>`}
@@ -227,6 +230,8 @@ function render(o){
   document.getElementById("estinfo1").textContent=info;document.getElementById("estinfo2").textContent=info;
   document.getElementById("stocks").innerHTML=stocksTable(o.stocks);
   if(first)loadMinis();
+  document.getElementById("picks").innerHTML=advTable(e.picks);document.getElementById("ownadv").innerHTML=advTable(e.own_advice);
+  document.getElementById("recnote").textContent=e.record||"";
   document.getElementById("elosers").innerHTML=estTable(e.losers);document.getElementById("ewinners").innerHTML=estTable(e.winners);
   const sm=e.summary||{};
   document.getElementById("gsent").textContent=sm.mean_z==null?"–":(sm.mean_z>0?"+":"")+fmt(sm.mean_z,2);

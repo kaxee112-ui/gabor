@@ -212,7 +212,9 @@ A kereskedőpult (`felulet.cmd`) indításkor ezt is elkészíti, a „Napi jele
 * **Figyelendő** pontok, és ha van, a backtest tickerenkénti eredménye.
 * A saját részvények (`data.own_tickers`) „saját” címkével, a lista elején.
 
-**Ez nem vételi / eladási jelzés.** A backtest szerint a hangulat önmagában nem adott
+**A „vétel / eladás ajánlott / tartás” jelzés tájékoztató, nem garancia.** A becslés
+irányából jön; a legerősebb 3 kiemelve (heti 2-3 kötéshez, eladás csak saját részvényre),
+mellette az eddigi beválás (lezárt napok, költséggel). A backtest szerint a hangulat önmagában nem adott
 előnyt a mindig tartott portfólióhoz képest; ezt a jelentés teteje is kiírja
 (`report.backtest_note`, új backtest után frissítendő).
 

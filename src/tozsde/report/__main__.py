@@ -7,7 +7,7 @@
 Kimenet: jelentesek/jelentes_<dátum>.html (böngészőben olvasható) és .txt,
 valamint a rövid szöveges változat a képernyőre. Csak az új híreket tölti le
 (data_cache/news_store_*.pkl), így a napi futás pár perc.
-Döntéstámogatás, nem vételi / eladási jelzés.
+Döntéstámogatás: a vétel / eladás ajánlás tájékoztató, nem garancia.
 """
 from __future__ import annotations
 
@@ -105,8 +105,9 @@ def main(argv: list[str] | None = None, cfg: dict | None = None,
 
 
 def write_report(cfg: dict, reports: list[TickerReport], model, strategy, news_name: str,
-                 now: pd.Timestamp, out: str | Path | None = None) -> Path | None:
-    """A kész számításokból megírja a HTML és TXT jelentést. Hiba esetén None."""
+                 now: pd.Timestamp, out: str | Path | None = None, advice: dict | None = None) -> Path | None:
+    """A kész számításokból megírja a HTML és TXT jelentést. Hiba esetén None.
+    advice: a Kereskedőpult becslése (vétel / eladás ajánlott / tartás), ha van."""
     rs = report_settings(cfg)
     reports = order_reports(reports)
     ok = [r for r in reports if not r.error]
@@ -126,6 +127,8 @@ def write_report(cfg: dict, reports: list[TickerReport], model, strategy, news_n
         "lookback": int(strategy.lookback),
         "change_days": int(rs["change_days"]),
         "news_source": news_name.capitalize(),
+        "advice": advice,
+        "picks": int(((cfg.get("dashboard") or {}).get("estimate") or {}).get("picks", 3)),
     }
     out_dir = _abs(out or rs.get("out_dir", "jelentesek"))
     out_dir.mkdir(parents=True, exist_ok=True)

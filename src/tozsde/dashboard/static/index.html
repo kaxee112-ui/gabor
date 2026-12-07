@@ -182,7 +182,7 @@ function estLabel(e){if(!e||!e.signal)return '<span class="muted">tartás</span>
   const u=e.center>0;return `<span class="${u?"up":"down"}">${u?"⏶ vétel ajánlott":"⏷ eladás ajánlott"}</span>`}
 function advTable(list){if(!list||!list.length)return '<div class="empty">Most nincs elég erős jelzés (vagy a becslés még készül).</div>';
   return `<table>${list.map(r=>`<tr class="click${S.own.has(r.ticker)?" ownrow":""}" data-t="${r.ticker}" tabindex="0"><td><b>${r.ticker}</b>${tag(r.ticker)}<div class="small">${esc(r.reason)}</div></td><td>${estLabel(r)}</td><td class="r num ${cls(r.center)}">${pct(r.center)}</td></tr>`).join("")}</table>`}
-let SORT={k:"cap",d:-1};
+let SORT={k:"ticker",d:1};
 function stocksTable(list){if(!list||!list.length)return '<div class="empty">Még nincs adat.</div>';
   const val=r=>SORT.k==="est"?(r.est&&r.est.signal?r.est.center:null):r[SORT.k];
   list=[...list].sort((a,b)=>{const x=val(a),y=val(b);if(x==null)return y==null?0:1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*SORT.d});

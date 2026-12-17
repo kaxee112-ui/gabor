@@ -38,7 +38,7 @@ def fetch(isin: str, path: Path) -> pd.Series:
     return parse(path.read_text(encoding="utf-8"))
 
 
-def summary(px: pd.Series, since: str, amount: float | None = None) -> dict[str, Any]:
+def summary(px: pd.Series, since: str, units: float | None = None) -> dict[str, Any]:
     """Hozam a vétel óta (a vétel napi vagy utána első árfolyamtól), évenként, grafikonpontokkal."""
     px = px[px.index >= pd.Timestamp(since)]
     first, last = float(px.iloc[0]), float(px.iloc[-1])
@@ -51,5 +51,6 @@ def summary(px: pd.Series, since: str, amount: float | None = None) -> dict[str,
     total = last / first - 1
     return {"start": f"{px.index[0]:%Y-%m-%d}", "date": f"{px.index[-1]:%Y-%m-%d}",
             "first": first, "last": last, "total": total, "years": years,
-            "gain": None if amount is None else amount * total, "amount": amount,
+            "units": units, "value": None if units is None else units * last,
+            "gain": None if units is None else units * (last - first),
             "points": [[f"{d:%Y-%m-%d}", float(v)] for d, v in px.items()]}

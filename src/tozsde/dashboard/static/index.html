@@ -180,10 +180,11 @@ async function loadFund(){const el=document.getElementById("fund");
     el.className="";el.innerHTML=`<div><b>${esc(f.name)}</b> <span class="small">ISIN ${f.isin} · a ${esc(f.index)} indexet követi</span></div>
     <div style="margin-top:4px"><span class="big ${cls(f.total)}">${pct(f.total,2)}</span>${f.gain!=null?` <span class="num ${cls(f.gain)}" style="font-size:17px">${ft(f.gain)}</span>`:""}
     <span class="small"> a vétel óta (${dt(f.start)}) · árfolyam ${fmt(f.last,4)} Ft (${dt(f.date)})</span></div>
+    ${f.value!=null?`<div class="small">Most ér: <b class="num" style="color:var(--fg);font-size:15px">${fmt(f.value,0)} Ft</b> (${fmt(f.units,0)} db × ${fmt(f.last,4)} Ft). A nyereség becslés: úgy számol, mintha mind a ${fmt(f.units,0)} db-ot ${dt(f.start)}-án vetted volna ${fmt(f.first,4)} Ft-on.</div>`:""}
     <div id="fundchart" style="margin-top:6px"></div>
     <div class="pair"><div><div class="small"><b>Évről évre</b></div><table><tr><th>Év</th><th>Időszak</th><th class="r">Hozam</th></tr>${f.years.map(y=>`<tr><td>${y.year}</td><td class="small">${dt(y.from)} – ${dt(y.to)}</td><td class="r num ${cls(y.ret)}">${pct(y.ret,2)}</td></tr>`).join("")}</table></div>
     <div><div class="small"><b>Összetétel</b> (havi jelentés, ${dt(f.composition_date)})</div><table>${bar}</table></div></div>
-    <div class="small" style="margin-top:6px">Árfolyam: BAMOSZ, naponta. A hozam az alap költségei után, a visszaváltási díj (2500 Ft) és az adó nélkül értendő. ${f.gain==null?"A forintos nyereséghez add meg a befektetett összeget. ":""}Múltbeli hozam, nem garancia.</div>`;
+    <div class="small" style="margin-top:6px">Árfolyam: BAMOSZ, naponta. A hozam az alap költségei után, a visszaváltási díj (2500 Ft) és az adó nélkül értendő. ${f.gain==null?"A forintos nyereséghez add meg a darabszámot (dashboard.fund.units). ":""}Múltbeli hozam, nem garancia.</div>`;
     drawChart({points:f.points,first:f.first,last:f.last},document.getElementById("fundchart"),true)}
   catch(e){el.textContent="Az alap adatai most nem érhetők el ("+e.message+")."}}
 async function loadMinis(){const el=document.getElementById("minis");

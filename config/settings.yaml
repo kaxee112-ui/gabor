@@ -185,8 +185,8 @@ dashboard:
     name: "Eurizon Indexkövető Részvény Részalap HUF-A"
     isin: "HU0000703350"
     index: "BUX"
-    since: "2024-09-01"   # vétel napja (Gábor: 2024. szeptember; pontos nap még kérdés)
-    amount: null          # befektetett összeg Ft-ban (null = csak százalék)
+    since: "2024-09-01"   # vétel napja (Gábor: 2024. szeptember; a pontos nap nem ismert)
+    units: 551322         # befektetési jegyek száma (Gábor, 2026-12-17; null = csak százalék)
     composition_date: "2026-11-30"
     composition:          # a nettó eszközérték %-ában
       - ["OTP Bank", 42.55]

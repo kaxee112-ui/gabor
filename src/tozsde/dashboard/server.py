@@ -216,7 +216,7 @@ class Dashboard:
         f = self.dash.get("fund") or {}
         px = fund.fetch(f["isin"], self.cache / f"alap_{f['isin']}.csv")
         return _clean({**{k: f.get(k) for k in ("name", "isin", "index", "composition", "composition_date")},
-                       **fund.summary(px, f["since"], f.get("amount"))})
+                       **fund.summary(px, f["since"], f.get("units"))})
 
 
 def make_handler(app: Dashboard):

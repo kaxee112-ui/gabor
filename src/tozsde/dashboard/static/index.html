@@ -99,6 +99,7 @@ svg{display:block;width:100%;height:auto}
 
   <section class="box" style="margin-top:10px"><h3>Ajánlás · heti 2-3 kötéshez<span class="estbadge">TÁJÉKOZTATÓ, NEM GARANCIA</span></h3><div class="small" id="recnote"></div><div class="pair" style="margin-top:6px"><div><div class="small"><b>A legerősebb jelzések</b> (eladás csak saját részvényre)</div><div class="tscroll" id="picks"></div></div><div><div class="small"><b>Saját részvények</b></div><div class="tscroll" id="ownadv"></div></div></div></section>
   <section class="box" style="margin-top:10px"><h3>Saját részvények · 1 hónap</h3><div class="grid4" id="minis"></div></section>
+  <section class="box" style="margin-top:10px;border-color:var(--own)"><h3 style="color:var(--own)">CIB befektetési alap<span class="own">saját</span></h3><div id="fund" class="empty">Betöltés…</div></section>
   <section class="box" style="margin-top:10px"><h3>Részvények<span class="estbadge">BECSLÉS OSZLOP: TÁJÉKOZTATÓ</span></h3><div class="small">Kattints egy sorra a grafikonért, vagy egy oszlopcímre a rendezéshez. A jelzés oszlop a saját hírhangulat-becslésünkből jön a célnapra: tájékoztató, nem garancia. A „100 000 Ft-on” oszlop: ennyi lett volna aznap a nyereség vagy veszteség, ha az előző záráskor 100 000 Ft-nak megfelelő dollárért vettél volna (a változás oszlopból, 0,25% kötési költséggel, a dollár árfolyam mozgása nélkül).</div><div class="stocks" id="stocks"></div></section>
 
   <div class="pair">
@@ -173,6 +174,19 @@ function drawChart(d,el=document.getElementById("chart"),mini=false){
   document.getElementById("cinfo").innerHTML=`Max ${fmt(Math.max(...v),2)} · Min ${fmt(Math.min(...v),2)} · <span style="color:#f5a623">EMA 20</span> · <span style="color:#a35cff">EMA 5–40 szalag</span>`+(d.marks&&d.marks.length?` · <span class="up">▲</span>/<span class="down">▼</span> gyertyaalakzat (tájékoztató)`:"");
   document.getElementById("cnote").textContent=day()?"Változás az előző záráshoz képest (szaggatott vonal).":"Változás az időtáv elejéhez képest.";
 }
+async function loadFund(){const el=document.getElementById("fund");
+  try{const f=await j("/api/fund"),dt=x=>x.replace(/-/g,".")+".";
+    const bar=f.composition.map(([n,w],i)=>`<tr><td>${esc(n)}</td><td style="width:50%"><div style="height:10px;width:${w}%;background:${COLORS[i%COLORS.length]};border-radius:2px"></div></td><td class="r num">${fmt(w,1)}%</td></tr>`).join("");
+    el.className="";el.innerHTML=`<div><b>${esc(f.name)}</b> <span class="small">ISIN ${f.isin} · a ${esc(f.index)} indexet követi</span></div>
+    <div style="margin-top:4px"><span class="big ${cls(f.invested?f.gain:f.total)}">${f.invested?ft(f.gain):pct(f.total,2)}</span>${f.gain!=null&&!f.invested?` <span class="num ${cls(f.gain)}" style="font-size:17px">${ft(f.gain)}</span>`:""}
+    <span class="small"> ${f.invested?`nyereség (${pct(f.paid_pct,1)}) · az alap árfolyama ${dt(f.start)} óta ${pct(f.total,1)}`:`a vétel óta (${dt(f.start)})`} · árfolyam ${fmt(f.last,4)} Ft (${dt(f.date)})</span></div>
+    ${f.value!=null?`<div class="small">Most ér: <b class="num" style="color:var(--fg);font-size:15px">${fmt(f.value,0)} Ft</b> (${fmt(f.units,0)} db × ${fmt(f.last,4)} Ft). ${f.invested?`Befizetve: ${fmt(f.invested,0)} Ft.`:`A nyereség becslés: úgy számol, mintha mind a ${fmt(f.units,0)} db-ot ${dt(f.start)}-án vetted volna ${fmt(f.first,4)} Ft-on.`}</div>`:""}
+    <div id="fundchart" style="margin-top:6px"></div>
+    <div class="pair"><div><div class="small"><b>Évről évre</b></div><table><tr><th>Év</th><th>Időszak</th><th class="r">Hozam</th></tr>${f.years.map(y=>`<tr><td>${y.year}</td><td class="small">${dt(y.from)} – ${dt(y.to)}</td><td class="r num ${cls(y.ret)}">${pct(y.ret,2)}</td></tr>`).join("")}</table></div>
+    <div><div class="small"><b>Összetétel</b> (havi jelentés, ${dt(f.composition_date)})</div><table>${bar}</table></div></div>
+    <div class="small" style="margin-top:6px">Árfolyam: BAMOSZ, naponta. A hozam az alap költségei után, a visszaváltási díj (2500 Ft) és az adó nélkül értendő. ${f.gain==null?"A forintos nyereséghez add meg a darabszámot (dashboard.fund.units). ":""}Múltbeli hozam, nem garancia.</div>`;
+    drawChart({points:f.points,first:f.first,last:f.last},document.getElementById("fundchart"),true)}
+  catch(e){el.textContent="Az alap adatai most nem érhetők el ("+e.message+")."}}
 async function loadMinis(){const el=document.getElementById("minis");
   el.innerHTML=[...S.own].map(t=>`<div class="mini" data-t="${t}"><div><b>${t}</b> <span class="num" id="mc${t}"></span></div><div id="mini${t}"></div></div>`).join("");
   for(const t of S.own){try{const d=await j(`/api/chart?t=${t}&tf=1M`);drawChart(d,document.getElementById("mini"+t),true);
@@ -251,7 +265,7 @@ document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if
   const b=e.target.closest("[data-tf],[data-t],[data-mode]");if(!b)return;
   if(b.dataset.mode)S.mode=b.dataset.mode;if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
-loadOverview();loadChart();
+loadOverview();loadChart();loadFund();
 setInterval(loadOverview,60000);
 setInterval(()=>{if(day()||S.tf==="1W")loadChart()},120000);
 </script>

@@ -46,6 +46,12 @@ def trade_cost(cfg: dict[str, Any]) -> float:
     return (2 * b.get("commission_bps", 5) + b.get("spread_bps", 5) + 2 * b.get("slippage_bps", 5)) / 1e4
 
 
+def huf(chg: float | None, cost: float, amount: float = 100_000) -> float | None:
+    """Napi nyereség Ft-ban, ha az előző záráskor `amount` Ft-nak megfelelő dollárért
+    vett volna (a költséggel; a dollár árfolyam napi változását nem számolja)."""
+    return None if chg is None else amount * (chg - cost)
+
+
 CLOUD_DIR = PROJECT_ROOT / "felho" / "becslesek"
 
 
@@ -180,8 +186,10 @@ class Dashboard:
             vol = {}
         sig = {e["ticker"]: e for e in all_}
         cur, prev = mv.get("current", {}), mv.get("prev_close", {})
+        cost = trade_cost(self.cfg)
         out["stocks"] = [{"ticker": t, **self.info.get(t, {}), "volume": vol.get(t),
                           "price": cur.get(t, {}).get("price", prev.get(t)), "chg": cur.get(t, {}).get("chg"),
+                          "huf": huf(cur.get(t, {}).get("chg"), cost),
                           "est": {k: sig[t].get(k) for k in ("center", "lo", "hi", "signal", "advice")} if t in sig else None}
                          for t in self.tickers]
         try:

@@ -210,6 +210,7 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
     assert aaa["ticker"] == "AAA" and aaa["actual"] == pytest.approx(-0.03)
     st = {r["ticker"]: r for r in o["stocks"]}
     assert st["AAA"]["est"]["signal"] and st["CCC"]["est"] is None and st["CCC"]["volume"] > 0
+    assert st["AAA"]["huf"] == pytest.approx(100_000 * (-0.03 - server.trade_cost(app.cfg)))
     json.dumps(o)   # JSON-képes (NaN nélkül)
 
     monkeypatch.setattr(live, "fetch_chart", lambda t, tf: {"ticker": t, "tf": tf, "points": []})

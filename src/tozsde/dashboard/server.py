@@ -5,6 +5,7 @@ Végpontok:
     /                      a felület (static/index.html)
     /api/overview          esők / emelkedők, becslés a valósággal, találati arány
     /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1m 1D 1W 1M 6M 1Y)
+    /api/fund              a CIB-nél vett befektetési alap (BAMOSZ árfolyam)
     /jelentes              a legutóbbi napi jelentés (a becsléssel együtt készül)
 """
 from __future__ import annotations
@@ -21,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
-from . import live
+from . import fund, live
 from .estimates import (EstimateStore, advice, advice_record, compare, hit_rate, is_trading_day, learn,
                         make_estimates, picks, record_text, session_open, target_session)
 
@@ -65,6 +66,7 @@ class Dashboard:
         cache = cache if cache.is_absolute() else PROJECT_ROOT / cache
         self.store = EstimateStore(cache / "becslesek")
         self.info_path = cache / "ceg_adatok.json"
+        self.cache = cache
         # a felhőben (GitHub) készült becslések: csak ahol a gépen még nincs (az első mentés marad)
         cloud = EstimateStore(CLOUD_DIR)
         for day in cloud.days():
@@ -210,6 +212,13 @@ class Dashboard:
         return _clean(live.fetch_chart(ticker, tf))
 
 
+    def fund(self) -> dict[str, Any]:
+        f = self.dash.get("fund") or {}
+        px = fund.fetch(f["isin"], self.cache / f"alap_{f['isin']}.csv")
+        return _clean({**{k: f.get(k) for k in ("name", "isin", "index", "composition", "composition_date")},
+                       **fund.summary(px, f["since"], f.get("amount"))})
+
+
 def make_handler(app: Dashboard):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):  # csendes konzol
@@ -245,6 +254,8 @@ def make_handler(app: Dashboard):
                                    .encode("utf-8"), "text/html; charset=utf-8")
                 elif u.path == "/api/overview":
                     self._json(app.overview())
+                elif u.path == "/api/fund":
+                    self._json(app.fund())
                 elif u.path == "/api/chart":
                     self._json(app.chart(q.get("t", "SPX"), q.get("tf", "1D")))
                 else:

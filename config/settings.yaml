@@ -178,6 +178,21 @@ report:
 # Böngészős felület (Kereskedőpult): python -m tozsde.dashboard --open (vagy felulet.cmd).
 # A becslés és a belőle adott „vétel / eladás ajánlott / tartás” jelzés TÁJÉKOZTATÓ, nem garancia.
 dashboard:
+  # Gábor CIB-nél vett befektetési alapja (Kereskedőpult, külön doboz).
+  # Árfolyam: BAMOSZ (bamosz.hu), naponta. Az összetétel a havi portfóliójelentésből
+  # (eurizon.hu, „Havi jelentés”): kézzel frissítendő, csak a 10% feletti pozíciókat közli.
+  fund:
+    name: "Eurizon Indexkövető Részvény Részalap HUF-A"
+    isin: "HU0000703350"
+    index: "BUX"
+    since: "2024-09-01"   # vétel napja (Gábor: 2024. szeptember; pontos nap még kérdés)
+    amount: null          # befektetett összeg Ft-ban (null = csak százalék)
+    composition_date: "2026-11-30"
+    composition:          # a nettó eszközérték %-ában
+      - ["OTP Bank", 42.55]
+      - ["MOL", 21.22]
+      - ["Richter Gedeon", 20.14]
+      - ["Többi BUX-részvény és pénz", 16.09]
   snapshot_minutes: 5    # a nyitás után ennyi perccel nézi az esőket / emelkedőket
   movers: 6              # ennyi esőt és emelkedőt mutat
   estimate:

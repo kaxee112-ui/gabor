@@ -309,3 +309,17 @@ def test_fetch_info_finnhub_cached(tmp_path, monkeypatch):
     info = live.fetch_info(["AAPL"], f)
     assert info["AAPL"] == {"name": "Apple Inc", "sector": "Technológia", "cap": 3e12}
     assert live.fetch_info(["AAPL"], f) == info and len(calls) == 1   # fájlból, újra nem kéri
+
+
+def test_fund_parse_and_summary():
+    from tozsde.dashboard import fund
+    text = ('"Alap neve:","Eurizon"\n"Dátum","Árfolyam","NEÉ"\n'
+            '"2025/01/02","1,2","5"\n"2024/12/31","1,1","5"\n"2024/09/02","1,0","5"\n'
+            '"2024/08/30","0,9","5"\n"2004/08/30","",""\n')
+    px = fund.parse(text)
+    assert list(px) == [0.9, 1.0, 1.1, 1.2]
+    s = fund.summary(px, "2024-09-01", amount=1000)
+    assert s["start"] == "2024-09-02" and s["first"] == 1.0
+    assert s["total"] == pytest.approx(0.2) and s["gain"] == pytest.approx(200)
+    assert [y["year"] for y in s["years"]] == [2024, 2025]
+    assert s["years"][0]["ret"] == pytest.approx(0.1) and s["years"][1]["ret"] == pytest.approx(1.2 / 1.1 - 1)

@@ -8,3 +8,4 @@ data_cache/*
 *.egg-info/
 eredmenyek/
 jelentesek/
+config/sajat_alap.yaml

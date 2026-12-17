@@ -38,8 +38,9 @@ def fetch(isin: str, path: Path) -> pd.Series:
     return parse(path.read_text(encoding="utf-8"))
 
 
-def summary(px: pd.Series, since: str, units: float | None = None) -> dict[str, Any]:
-    """Hozam a vétel óta (a vétel napi vagy utána első árfolyamtól), évenként, grafikonpontokkal."""
+def summary(px: pd.Series, since: str, units: float | None = None, invested: float | None = None) -> dict[str, Any]:
+    """Hozam a vétel óta (a vétel napi vagy utána első árfolyamtól), évenként, grafikonpontokkal.
+    Ha a befizetett összeg ismert, a nyereség a mostani érték (units × árfolyam) mínusz befizetés."""
     px = px[px.index >= pd.Timestamp(since)]
     first, last = float(px.iloc[0]), float(px.iloc[-1])
     years, prev = [], first
@@ -52,5 +53,6 @@ def summary(px: pd.Series, since: str, units: float | None = None) -> dict[str, 
     return {"start": f"{px.index[0]:%Y-%m-%d}", "date": f"{px.index[-1]:%Y-%m-%d}",
             "first": first, "last": last, "total": total, "years": years,
             "units": units, "value": None if units is None else units * last,
-            "gain": None if units is None else units * (last - first),
+            "invested": invested, "paid_pct": None if not (units and invested) else units * last / invested - 1,
+            "gain": None if units is None else units * last - invested if invested else units * (last - first),
             "points": [[f"{d:%Y-%m-%d}", float(v)] for d, v in px.items()]}

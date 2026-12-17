@@ -321,5 +321,6 @@ def test_fund_parse_and_summary():
     s = fund.summary(px, "2024-09-01", units=1000)
     assert s["start"] == "2024-09-02" and s["first"] == 1.0
     assert s["total"] == pytest.approx(0.2) and s["gain"] == pytest.approx(200) and s["value"] == pytest.approx(1200)
+    assert fund.summary(px, "2024-09-01", units=1000, invested=1100)["gain"] == pytest.approx(100)
     assert [y["year"] for y in s["years"]] == [2024, 2025]
     assert s["years"][0]["ret"] == pytest.approx(0.1) and s["years"][1]["ret"] == pytest.approx(1.2 / 1.1 - 1)

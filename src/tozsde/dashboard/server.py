@@ -213,10 +213,13 @@ class Dashboard:
 
 
     def fund(self) -> dict[str, Any]:
-        f = self.dash.get("fund") or {}
+        f = dict(self.dash.get("fund") or {})
+        own = PROJECT_ROOT / "config" / "sajat_alap.yaml"   # magánadat, nincs a repóban
+        if own.exists():
+            f.update(load_config(own) or {})
         px = fund.fetch(f["isin"], self.cache / f"alap_{f['isin']}.csv")
         return _clean({**{k: f.get(k) for k in ("name", "isin", "index", "composition", "composition_date")},
-                       **fund.summary(px, f["since"], f.get("units"))})
+                       **fund.summary(px, f["since"], f.get("units"), f.get("invested"))})
 
 
 def make_handler(app: Dashboard):

@@ -186,7 +186,10 @@ dashboard:
     isin: "HU0000703350"
     index: "BUX"
     since: "2024-09-01"   # vétel napja (Gábor: 2024. szeptember; a pontos nap nem ismert)
-    units: 551322         # befektetési jegyek száma (Gábor, 2026-12-17; null = csak százalék)
+    # A darabszám (units) és a befizetett összeg (invested) magánadat: a nyilvános repó helyett
+    # a gépen, a git által figyelmen kívül hagyott config/sajat_alap.yaml-ban (units: ..., invested: ...).
+    units: null
+    invested: null
     composition_date: "2026-11-30"
     composition:          # a nettó eszközérték %-ában
       - ["OTP Bank", 42.55]

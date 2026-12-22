@@ -13,7 +13,7 @@ TZ = "America/New_York"
 def test_ticker_list_and_own_tickers():
     cfg = load_config()
     tickers = cfg["data"]["tickers"]
-    assert len(tickers) == len(set(tickers)) == 100
+    assert len(tickers) == len(set(tickers)) == 101
     own = own_tickers(cfg)
     assert set(own) == {"TSLA", "SPCX", "RBLX", "NVDA"}
     assert set(own) <= set(tickers)  # minden saját részvény benne van a listában

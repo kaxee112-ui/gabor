@@ -1,8 +1,8 @@
 # Központi beállítások. Minden modul innen olvas, kódban nincs "mágikus szám".
 data:
   # A 81 legnagyobb amerikai cég piaci kapitalizáció szerint (finhacker.cz, 2026-11-27),
-  # plusz RBLX (saját), plusz 18 friss tőzsdei bevezetés (2025. dec. - 2026. aug.,
-  # tickerlaunch.com / stocktitan.net, a legnagyobb kibocsátások). Összesen 100.
+  # plusz RBLX (saját) és SANA (Gábor kérése, 2026-12-22), plusz 18 friss tőzsdei bevezetés (2025. dec. - 2026. aug.,
+  # tickerlaunch.com / stocktitan.net, a legnagyobb kibocsátások). Összesen 101.
   # Yahoo-jelölés: BRK-B (a Finnhub hírekhez a kód BRK.B-re fordítja).
   # A rövid múltú papírok (friss bevezetések) a közös backtestből automatikusan
   # kimaradnak (lásd backtest.min_history_days), a letöltés és a napi jelentés
@@ -15,7 +15,7 @@ data:
             "GILD", "DIS", "AXP", "DELL", "MCD", "PEP", "VZ", "GEV", "QCOM", "C",
             "ABT", "APH", "KLAC", "WELL", "TMUS", "BLK", "NEE", "UNP", "DE", "ADI",
             "CRM", "PFE", "SCHW", "COP", "DHR", "TJX", "T", "BX", "ISRG", "LMT",
-            "PGR", "RBLX",
+            "PGR", "RBLX", "SANA",
             "MDLN", "CBRS", "MAIR", "FRVO", "QNT", "FPS", "ARXS", "CSQR", "XE", "JMKE",
             "JAN", "EQPT", "PBLS", "AADX", "KLRA", "EROC", "MMED", "MWH"]
   own_tickers: ["TSLA", "SPCX", "RBLX", "NVDA"]

@@ -26,6 +26,7 @@ A tulajdonos nem fejlesztő, magyarul kommunikálunk; minden szöveg a felülete
 - A `.env`-et soha ne nyisd meg és ne commitold.
 - A becslés és a jelentés tájékoztató. A „vétel ajánlott / eladás ajánlott / tartás” jelzés
   (Gábor kérése, 2026-12) mellett mindig maradjon kint, hogy nem garancia, és az eddigi beválás.
+- Becslés: az első mentés marad; kivétel: nyitás előtti mozgás nélkülit nyitás előtt leváltja az azt látó.
 - Tőzsdei ünnepnapok: `dashboard/estimates.py` `HOLIDAYS`, évente bővíteni (most 2027 végéig).
 
 ## Eddigi eredmény

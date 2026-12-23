@@ -12,7 +12,7 @@ import logging
 
 import pandas as pd
 
-from .estimates import EstimateStore, advice, is_trading_day, picks, record_text, target_session
+from .estimates import EstimateStore, advice, has_pre, is_trading_day, picks, record_text, target_session
 from .server import CLOUD_DIR, NY, Dashboard, serve
 
 
@@ -31,6 +31,7 @@ def write_md(est: dict, own: list[str], n_picks: int = 3) -> None:
     lines = [f"# Becslés: {est['target_date']}", "",
              f"Készült: {t:%Y-%m-%d %H:%M} (budapesti idő), "
              + ("nyitás előtt." if est["before_open"] else "KÉSŐI: nyitás után, nem számít a találati arányba."),
+             "Nyitás előtti mozgás: " + ("benne van." if has_pre(est) else "még nincs benne."),
              "", "Tájékoztató ajánlás, nem garancia. Változás a nyitóárhoz képest zárásig.",
              "", f"## Ajánlás: a {n_picks} legerősebb jelzés (heti 2-3 kötéshez)", *head,
              *map(row, picks(est["all"], n_picks)),
@@ -49,12 +50,14 @@ def cloud() -> int:
     app = Dashboard()
     app.store = EstimateStore(CLOUD_DIR)   # a tanulás is a felhőben mentett napokból
     day = f"{target_session(now):%Y-%m-%d}"
-    if app.store.load(day) is None:
+    old = app.store.load(day)
+    if app.outdated(old, now):
         app._build(now)
         est = app.store.load(day)
         if app.status["state"] == "hiba" or est["summary"]["tickers"] < len(app.tickers) / 2:
             print("A becslés nem sikerült:", app.status["message"] or "kevés részvényhez jött adat")
-            app.store.path(day).unlink(missing_ok=True)
+            if old is None:
+                app.store.path(day).unlink(missing_ok=True)
             return 1
     write_md(app.store.load(day), app.own, int((app.dash.get("estimate") or {}).get("picks", 3)))
     return 0

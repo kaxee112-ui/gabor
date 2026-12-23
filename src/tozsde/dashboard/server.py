@@ -23,8 +23,8 @@ import pandas as pd
 
 from ..config import PROJECT_ROOT, load_config, new_tickers, own_tickers
 from . import fund, live
-from .estimates import (EstimateStore, advice, advice_record, compare, hit_rate, is_trading_day, learn,
-                        make_estimates, picks, record_text, session_open, target_session)
+from .estimates import (EstimateStore, advice, advice_record, compare, has_pre, hit_rate, is_trading_day, learn,
+                        make_estimates, outdated, picks, record_text, session_open, target_session)
 
 STATIC = Path(__file__).parent / "static"
 NY = live.NY
@@ -77,19 +77,30 @@ class Dashboard:
         self.status = {"state": "nincs", "message": ""}
         self.info: dict[str, dict] = {}   # név, ágazat, piaci érték (háttérben töltődik)
         self._lock = threading.Lock()
+        self._tried = None   # ne induljon újra percenként, ha nem sikerült frissíteni
 
     # ---------- becslés ----------
     def ensure_estimate(self, now: pd.Timestamp | None = None) -> None:
-        """Ha a következő kereskedési napra még nincs mentett becslés, háttérben elkészíti."""
+        """Háttérben becslést (és napi jelentést) készít, ha a becslés hiányzik vagy elavult,
+        vagy a mai jelentés még nincs meg."""
         now = now or pd.Timestamp.now(tz=NY)
         day = f"{target_session(now):%Y-%m-%d}"
-        if self.store.load(day) is not None:
+        est = self.store.load(day)
+        old = self.outdated(est, now)
+        out = PROJECT_ROOT / (self.cfg.get("report") or {}).get("out_dir", "jelentesek")
+        report = out / f"jelentes_{now.tz_convert(self.local_tz):%Y-%m-%d}.html"
+        if not old and report.exists():
             return
         with self._lock:
-            if self.status["state"] == "készül":
+            key = (day, old, report.name)
+            if self.status["state"] == "készül" or (est is not None and key == self._tried):
                 return
+            self._tried = key
             self.status = {"state": "készül", "message": f"becslés készül ({day}), pár perc"}
         threading.Thread(target=self._build, args=(now,), daemon=True).start()
+
+    def outdated(self, est, now: pd.Timestamp) -> bool:
+        return outdated(est, now, (self.dash.get("estimate") or {}).get("premarket_from", "07:30"))
 
     def _build(self, now: pd.Timestamp) -> None:
         try:
@@ -171,7 +182,7 @@ class Dashboard:
             if mv.get("session_date") == day:
                 actual = {t: v["chg"] for t, v in mv.get("current", {}).items()}
             out["estimate"] = {"target_date": day, "created_at": est.get("created_at"),
-                               "before_open": est.get("before_open"),
+                               "before_open": est.get("before_open"), "premarket": has_pre(est),
                                "summary": est.get("summary"), "no_signal": est.get("no_signal", []),
                                "learned": est.get("learned"), "breakout": est.get("breakout", []),
                                "candles": est.get("candles", []),

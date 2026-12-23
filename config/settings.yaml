@@ -205,6 +205,7 @@ dashboard:
     z_clip: 2.0
     top_n: 5             # ennyi várható vesztes és nyertes
     picks: 3             # ennyi kiemelt ajánlás (heti 2-3 kötés); eladás csak saját részvényre
+    premarket_from: "07:30" # NY idő; ettől a nyitásig újraszámolja a nyitás előtti mozgás nélküli becslést
     min_news: 5          # ennél kevesebb friss hír: az indoklásban „kevés friss hír”
     # Tanulás zárás után: a két súlyt a lezárt napok tévedéseiből igazítja.
     # Csak lezárt napokból (look-ahead nincs), lassan, korlátok közt (overfitting ellen).

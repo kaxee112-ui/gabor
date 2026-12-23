@@ -238,6 +238,7 @@ function render(o){
   document.getElementById("brk").innerHTML=bk.length?`<table>${bk.map(b=>`<tr class="click${S.own.has(b.ticker)?" ownrow":""}" data-t="${b.ticker}" tabindex="0"><td><b>${b.ticker}</b>${tag(b.ticker)}<div class="small">${esc(b.reason)}</div></td></tr>`).join("")}</table>`:'<div class="empty">Most egyik részvénynél sem áll fenn (vagy a becslés még készül).</div>';
   let info=`Célnap: ${e.target_date||"–"}`;
   if(e.created_at){const c=new Date(e.created_at);info+=` · mentve: ${c.toLocaleString("hu-HU",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}`+(e.before_open?" (nyitás előtt)":" (nyitás után, a találati arányba nem számít)")}
+  if(e.created_at&&!e.premarket)info+=" · a nyitás előtti mozgás nincs benne";
   if(st.state==="készül")info+=" · "+st.message; if(st.state==="hiba")info+=" · "+st.message;
   const L=e.learned;if(L&&L.base)info+=L.days<5?` · Tanulás: ${L.days} lezárt nap, legalább 5 kell, addig az alapsúlyok`
     :` · Tanult súlyok ${L.days} lezárt napból: hangulat ${fmt(L.base.sent_weight,2)}→${fmt(L.sent_weight,2)}, nyitás előtti mozgás ${fmt(L.base.pre_weight,2)}→${fmt(L.pre_weight,2)}`;

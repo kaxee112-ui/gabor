@@ -227,8 +227,24 @@ def record_text(rec: dict[str, Any] | None) -> str:
     return out + ". " + BACKTEST_NOTE
 
 
+def has_pre(est: dict[str, Any]) -> bool:
+    """Látta-e a becslés a nyitás előtti mozgást."""
+    return any(e.get("pre") for e in est.get("all", []))
+
+
+def outdated(est: dict[str, Any] | None, now: pd.Timestamp, pre_from: str) -> bool:
+    """Kell-e (újra) becsülni: nincs még, vagy a meglévő nem látta a nyitás előtti
+    mozgást, pedig a célnapon `pre_from` (NY idő) és a nyitás között vagyunk."""
+    if est is None:
+        return True
+    n = now.tz_convert(NY)
+    start = n.normalize() + pd.Timedelta(pre_from + ":00")
+    return not has_pre(est) and est["target_date"] == f"{n:%Y-%m-%d}" and start <= n < session_open(n.normalize())
+
+
 class EstimateStore:
-    """Napi becslések JSON-fájlokban. Egy napra csak az első mentés marad meg."""
+    """Napi becslések JSON-fájlokban. Az első mentés marad meg; csak a nyitás előtti
+    mozgás nélkülit váltja le egy nyitás előtt készült, azt már látó becslés."""
 
     def __init__(self, directory: str | Path):
         self.dir = Path(directory)
@@ -243,9 +259,9 @@ class EstimateStore:
             return None
 
     def save_first(self, est: dict[str, Any]) -> dict[str, Any]:
-        """Elmenti, ha arra a napra még nincs mentés; különben a régit adja vissza."""
+        """Elmenti, ha arra a napra még nincs (vagy elavult) mentés; különben a régit adja vissza."""
         old = self.load(est["target_date"])
-        if old is not None:
+        if old is not None and (has_pre(old) or not (has_pre(est) and est.get("before_open"))):
             return old
         self.dir.mkdir(parents=True, exist_ok=True)
         tmp = self.path(est["target_date"]).with_suffix(".tmp")

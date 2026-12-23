@@ -210,7 +210,8 @@ A kereskedőpult (`felulet.cmd`) indításkor ezt is elkészíti, a „Napi jele
 * **Trend** (50 és 200 napos átlag), **volatilitás** a szokásoshoz képest, távolság az
   egyéves csúcstól, **stop-szintek** (a config 5%-os stopja és 2×ATR).
 * **Figyelendő** pontok, és ha van, a backtest tickerenkénti eredménye.
-* A saját részvények (`data.own_tickers`) „saját” címkével, a lista elején.
+* A saját részvények (`data.own_tickers`) „saját” címkével, a lista elején. A kereskedőpultban
+  szerkeszthetők („Saját részvények” doboz); onnantól a gépen az ottani lista érvényes.
 
 **A „vétel / eladás ajánlott / tartás” jelzés tájékoztató, nem garancia.** A becslés
 irányából jön; a legerősebb 3 kiemelve (heti 2-3 kötéshez, eladás csak saját részvényre),

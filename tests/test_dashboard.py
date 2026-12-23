@@ -226,6 +226,22 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(base + "/api/chart?t=ZZZ&tf=1W")
         assert e.value.code == 400
+
+        def edit(t, add, ctype="application/json"):
+            q = urllib.request.Request(base + "/api/own", json.dumps({"t": t, "add": add}).encode(),
+                                       {"Content-Type": ctype})
+            return json.loads(urllib.request.urlopen(q).read())["own"]
+        monkeypatch.setattr(app, "load_info", lambda: None)
+        monkeypatch.setattr(live, "fetch_chart", lambda t, tf: {"points": [1] if t == "NEW" else []})
+        assert edit("aaa", True) == ["BBB", "AAA"]
+        assert app.overview(ts("2026-11-27 12:00"))["estimate"]["picks"][-1]["own"]   # régi becslésnél is
+        assert edit("BBB", False) == ["AAA"] and "BBB" in app.tickers
+        assert edit("new", True) == ["AAA", "NEW"] and "NEW" in app.tickers
+        assert app.cfg["data"]["own_tickers"] == ["AAA", "NEW"]
+        for bad in [("ZZZ", True), ("<b>", True), ("AAA", False, "text/plain")]:
+            with pytest.raises(urllib.error.HTTPError):
+                edit(*bad)
+        assert server.Dashboard(cfg).own == ["AAA", "NEW"]   # újraindítás után is
         assert urllib.request.urlopen(base + "/jelentes").read() == b"<p>napi</p>"
         assert urllib.request.urlopen(base + "/favicon.ico").read()[:4] == b"\x00\x00\x01\x00"
     finally:

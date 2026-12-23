@@ -6,6 +6,7 @@ Végpontok:
     /api/overview          esők / emelkedők, becslés a valósággal, találati arány
     /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1m 1D 1W 1M 6M 1Y)
     /api/own               saját részvény hozzáadása / eltávolítása (POST: t, add)
+    /api/buy               saját részvény vétele (POST: t, date, price, qty; ár nélkül törli)
     /api/fund              a CIB-nél vett befektetési alap (BAMOSZ árfolyam)
     /jelentes              a legutóbbi napi jelentés (a becsléssel együtt készül)
 """
@@ -55,6 +56,14 @@ def huf(chg: float | None, cost: float, amount: float = 100_000) -> float | None
     return None if chg is None else amount * (chg - cost)
 
 
+def buy_result(buy: dict | None, price: float | None) -> dict | None:
+    """A vétel a mostani árral: nyereség törtként és (ha van darabszám) dollárban, díjak nélkül."""
+    if not buy or price is None:
+        return buy
+    d = price - buy["price"]
+    return {**buy, "pct": d / buy["price"], "gain": d * buy["qty"] if buy["qty"] else None}
+
+
 CLOUD_DIR = PROJECT_ROOT / "felho" / "becslesek"
 
 
@@ -71,6 +80,9 @@ class Dashboard:
         self.own_path = cache / "sajat_reszvenyek.json"
         self._set_own(json.loads(self.own_path.read_text(encoding="utf-8")) if self.own_path.exists()
                       else own_tickers(self.cfg))
+        # vételek: {jel: {date, price, qty}}, magánadat, csak a gépen
+        self.buys_path = self.cache / "sajat_vetelek.json"
+        self.buys = json.loads(self.buys_path.read_text(encoding="utf-8")) if self.buys_path.exists() else {}
         # a felhőben (GitHub) készült becslések: csak ahol a gépen még nincs (az első mentés marad)
         cloud = EstimateStore(CLOUD_DIR)
         for day in cloud.days():
@@ -88,6 +100,21 @@ class Dashboard:
         d = self.cfg["data"]
         d["own_tickers"] = self.own = own   # a jelentés is a configból olvassa
         self.tickers = list(dict.fromkeys(own + [str(t).upper() for t in d["tickers"]]))
+
+    def edit_buy(self, t: str, date: str, price, qty) -> None:
+        if t not in self.own:
+            raise ValueError("ez nem saját részvény")
+        buy = None
+        if price:
+            buy = {"date": f"{pd.Timestamp(date):%Y-%m-%d}", "price": float(price), "qty": float(qty) if qty else None}
+            if not (0 < buy["price"] < 1e9 and 0 < (buy["qty"] or 1) < 1e9):
+                raise ValueError("az ár és a darabszám pozitív szám legyen")
+            if pd.Timestamp(buy["date"]) > pd.Timestamp.now():
+                raise ValueError("a vétel napja nem lehet jövőbeli")
+        with self._lock:
+            buys = {k: v for k, v in self.buys.items() if k != t} | ({t: buy} if buy else {})
+            self.buys_path.write_text(json.dumps(buys), encoding="utf-8")
+            self.buys = buys
 
     def edit_own(self, ticker: str, add: bool) -> list[str]:
         t = ticker.strip().upper().replace(".", "-")
@@ -234,6 +261,8 @@ class Dashboard:
                           "all": hit_rate(self.store, daily, now)}
         except Exception as e:  # noqa: BLE001
             out["hit"] = {"error": str(e)}
+        for r in out["stocks"]:
+            r["buy"] = buy_result(self.buys.get(r["ticker"]), r["price"])
         return _clean(out)
 
     def chart(self, ticker: str, tf: str) -> dict[str, Any]:
@@ -304,10 +333,13 @@ def make_handler(app: Dashboard):
 
         def do_POST(self):
             # JSON fejléc nélkül elutasítva: így más weboldal nem tud ide írni
-            if self.path != "/api/own" or self.headers.get("Content-Type") != "application/json":
+            if self.path not in ("/api/own", "/api/buy") or self.headers.get("Content-Type") != "application/json":
                 return self._json({"error": "nincs ilyen oldal"}, 404)
             try:
                 q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.path == "/api/buy":
+                    app.edit_buy(str(q["t"]), q.get("date"), q.get("price"), q.get("qty"))
+                    return self._json({})
                 self._json({"own": app.edit_own(str(q["t"]), bool(q["add"]))})
             except ValueError as e:
                 self._json({"error": str(e)}, 400)

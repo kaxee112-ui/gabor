@@ -5,6 +5,7 @@ Végpontok:
     /                      a felület (static/index.html)
     /api/overview          esők / emelkedők, becslés a valósággal, találati arány
     /api/chart?t=&tf=      grafikon adatai (t: SPX vagy ticker, tf: 1m 1D 1W 1M 6M 1Y)
+    /api/own               saját részvény hozzáadása / eltávolítása (POST: t, add)
     /api/fund              a CIB-nél vett befektetési alap (BAMOSZ árfolyam)
     /jelentes              a legutóbbi napi jelentés (a becsléssel együtt készül)
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -60,13 +62,15 @@ class Dashboard:
     def __init__(self, cfg: dict[str, Any] | None = None):
         self.cfg = cfg or load_config()
         d = self.cfg["data"]
-        self.own = own_tickers(self.cfg)
-        self.tickers = list(dict.fromkeys(self.own + [str(t).upper() for t in d["tickers"]]))
         cache = Path(d.get("cache_dir", "data_cache"))
         cache = cache if cache.is_absolute() else PROJECT_ROOT / cache
         self.store = EstimateStore(cache / "becslesek")
         self.info_path = cache / "ceg_adatok.json"
         self.cache = cache
+        # a felületen szerkesztett saját részvények; amíg nincs ilyen fájl, a config listája él
+        self.own_path = cache / "sajat_reszvenyek.json"
+        self._set_own(json.loads(self.own_path.read_text(encoding="utf-8")) if self.own_path.exists()
+                      else own_tickers(self.cfg))
         # a felhőben (GitHub) készült becslések: csak ahol a gépen még nincs (az első mentés marad)
         cloud = EstimateStore(CLOUD_DIR)
         for day in cloud.days():
@@ -78,6 +82,24 @@ class Dashboard:
         self.info: dict[str, dict] = {}   # név, ágazat, piaci érték (háttérben töltődik)
         self._lock = threading.Lock()
         self._tried = None   # ne induljon újra percenként, ha nem sikerült frissíteni
+
+    # ---------- saját részvények ----------
+    def _set_own(self, own: list[str]) -> None:
+        d = self.cfg["data"]
+        d["own_tickers"] = self.own = own   # a jelentés is a configból olvassa
+        self.tickers = list(dict.fromkeys(own + [str(t).upper() for t in d["tickers"]]))
+
+    def edit_own(self, ticker: str, add: bool) -> list[str]:
+        t = ticker.strip().upper().replace(".", "-")
+        if add and t not in self.tickers and not (
+                re.fullmatch(r"[A-Z][A-Z0-9-]{0,9}", t) and live.fetch_chart(t, "1M")["points"]):
+            raise ValueError(f"nincs ilyen amerikai részvényjel: {t}")
+        with self._lock:
+            own = [x for x in self.own if x != t] + [t] * add
+            self.own_path.write_text(json.dumps(own), encoding="utf-8")
+            self._set_own(own)
+        threading.Thread(target=self.load_info, daemon=True).start()
+        return own
 
     # ---------- becslés ----------
     def ensure_estimate(self, now: pd.Timestamp | None = None) -> None:
@@ -176,7 +198,7 @@ class Dashboard:
         out["movers"] = mv
         day = self.shown_estimate_day(now)
         est = self.store.load(day)
-        all_ = [dict(e, advice=advice(e)) for e in (est or {}).get("all", [])]
+        all_ = [dict(e, own=e["ticker"] in self.own, advice=advice(e)) for e in (est or {}).get("all", [])]
         if est:
             actual = {}
             if mv.get("session_date") == day:
@@ -279,6 +301,19 @@ def make_handler(app: Dashboard):
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self._json({"error": f"adat most nem érhető el: {e}"}, 500)
+
+        def do_POST(self):
+            # JSON fejléc nélkül elutasítva: így más weboldal nem tud ide írni
+            if self.path != "/api/own" or self.headers.get("Content-Type") != "application/json":
+                return self._json({"error": "nincs ilyen oldal"}, 404)
+            try:
+                q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                self._json({"own": app.edit_own(str(q["t"]), bool(q["add"]))})
+            except ValueError as e:
+                self._json({"error": str(e)}, 400)
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                self._json({"error": f"most nem sikerült: {e}"}, 500)
 
     return Handler
 

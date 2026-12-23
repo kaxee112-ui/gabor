@@ -10,7 +10,8 @@ A tulajdonos nem fejlesztő, magyarul kommunikálunk; minden szöveg a felülete
 - `backtest/`: motor (t napi jel → t+1 nyitó), stratégiák, vészfék (`brake.py`). `validation/`: walk-forward.
 - `report/`: napi jelentés (`python -m tozsde.report`). `dashboard/`: kereskedőpult, 127.0.0.1:8765, csak stdlib szerver + `static/index.html`, ikon: `static/ikon.ico`.
   A CIB-es Eurizon BUX-alap doboza: `dashboard/fund.py` (BAMOSZ árfolyam), beállítás: `dashboard.fund`.
-- Minden paraméter: `config/settings.yaml`. Saját részvények: `data.own_tickers` („saját” címke).
+- Minden paraméter: `config/settings.yaml`. Saját részvények: `data.own_tickers` („saját” címke);
+  a pultban szerkesztett lista (`data_cache/sajat_reszvenyek.json`) a gépen felülírja, a felhős becslés a configot látja.
 
 ## Futtatás
 - Tesztek: `pytest` (hálózat nélkül futnak). Felhőben az NLTK letöltéshez `NLTK_ALLOW_PROXIED_URLOPEN=1` kell.

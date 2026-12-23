@@ -35,6 +35,9 @@ h3{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:up
 .tf button:hover{background:#1a2029}.tf button[aria-pressed="true"]{color:var(--acc);font-weight:700}
 .grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
 .mini{background:var(--panel);padding:8px 10px;cursor:pointer}.mini:hover{background:#121721}
+.mini button{float:right;border:0;background:transparent;color:var(--muted);padding:0 6px}.mini button:hover{color:var(--down)}
+#ownform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#ownform input,#ownform button{font:inherit;font-size:13px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 10px}
 .logo{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-weight:700;font-size:12px;color:#fff;vertical-align:middle}
 .tk{display:inline-block;min-width:54px;text-align:center;background:#1a2029;border-radius:5px;padding:2px 6px;font-weight:700;font-size:12px;margin:0 8px}
 tr.ownrow .tk{background:var(--ownbg);color:var(--own)}
@@ -98,7 +101,7 @@ svg{display:block;width:100%;height:auto}
   </div>
 
   <section class="box" style="margin-top:10px"><h3>Ajánlás · heti 2-3 kötéshez<span class="estbadge">TÁJÉKOZTATÓ, NEM GARANCIA</span></h3><div class="small" id="recnote"></div><div class="pair" style="margin-top:6px"><div><div class="small"><b>A legerősebb jelzések</b> (eladás csak saját részvényre)</div><div class="tscroll" id="picks"></div></div><div><div class="small"><b>Saját részvények</b></div><div class="tscroll" id="ownadv"></div></div></div></section>
-  <section class="box" style="margin-top:10px"><h3>Saját részvények · 1 hónap</h3><div class="grid4" id="minis"></div></section>
+  <section class="box" style="margin-top:10px"><h3>Saját részvények · 1 hónap</h3><form id="ownform"><input id="ownt" list="ownlist" placeholder="Részvényjel, pl. AAPL" aria-label="Részvényjel" autocomplete="off" required><datalist id="ownlist"></datalist><button>+ Hozzáadás</button><span class="small" id="ownmsg">Eltávolítás: ✕ a részvény sarkában.</span></form><div class="grid4" id="minis"></div></section>
   <section class="box" style="margin-top:10px;border-color:var(--own)"><h3 style="color:var(--own)">CIB befektetési alap<span class="own">saját</span></h3><div id="fund" class="empty">Betöltés…</div></section>
   <section class="box" style="margin-top:10px"><h3>Részvények<span class="estbadge">BECSLÉS OSZLOP: TÁJÉKOZTATÓ</span></h3><div class="small">Kattints egy sorra a grafikonért, vagy egy oszlopcímre a rendezéshez. A jelzés oszlop a saját hírhangulat-becslésünkből jön a célnapra: tájékoztató, nem garancia. A „100 000 Ft-on” oszlop: ennyi lett volna aznap a nyereség vagy veszteség, ha az előző záráskor 100 000 Ft-nak megfelelő dollárért vettél volna (a változás oszlopból, 0,25% kötési költséggel, a dollár árfolyam mozgása nélkül).</div><div class="stocks" id="stocks"></div></section>
 
@@ -188,9 +191,15 @@ async function loadFund(){const el=document.getElementById("fund");
     drawChart({points:f.points,first:f.first,last:f.last},document.getElementById("fundchart"),true)}
   catch(e){el.textContent="Az alap adatai most nem érhetők el ("+e.message+")."}}
 async function loadMinis(){const el=document.getElementById("minis");
-  el.innerHTML=[...S.own].map(t=>`<div class="mini" data-t="${t}"><div><b>${t}</b> <span class="num" id="mc${t}"></span></div><div id="mini${t}"></div></div>`).join("");
+  el.innerHTML=[...S.own].map(t=>`<div class="mini" data-t="${t}"><div><b>${t}</b> <span class="num" id="mc${t}"></span><button data-del="${t}" title="Eltávolítás a sajátok közül" aria-label="${t} eltávolítása a sajátok közül">✕</button></div><div id="mini${t}"></div></div>`).join("");
   for(const t of S.own){try{const d=await j(`/api/chart?t=${t}&tf=1M`);drawChart(d,document.getElementById("mini"+t),true);
     const ch=d.first?d.last/d.first-1:null,m=document.getElementById("mc"+t);m.textContent=pct(ch,2);m.className="num "+cls(ch)}catch(e){}}}
+async function editOwn(t,add){const m=document.getElementById("ownmsg");m.textContent="Mentés…";
+  try{const r=await fetch("/api/own",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t,add})}),d=await r.json();
+    if(!r.ok)throw new Error(d.error);
+    S.own=new Set(d.own);m.textContent=add?"Hozzáadva. Új részvényhez a becslés a következő számoláskor készül el.":`${t} már nincs a sajátok között.`;
+    if(add)document.getElementById("ownt").value="";loadMinis();loadOverview()}
+  catch(e){m.textContent="Nem sikerült: "+e.message}}
 const COLORS=["#3b7bff","#22c08a","#f5a623","#a35cff","#f0525f","#14b8c4","#e0679f","#8a94a6"];
 const big=(x,u="")=>x==null?"–":x>=1e12?fmt(x/1e12,2)+" ezer Mrd"+u:x>=1e9?fmt(x/1e9,1)+" Mrd"+u:x>=1e6?fmt(x/1e6,2)+" M"+u:fmt(x,0)+u;
 function estLabel(e){if(!e||!e.signal)return '<span class="muted">tartás</span>';
@@ -245,6 +254,7 @@ function render(o){
   if(e.no_signal&&e.no_signal.length)info+=` · Nincs jelzés (gyenge hangulat vagy kevés hír): ${e.no_signal.length} részvény`;
   document.getElementById("estinfo1").textContent=info;document.getElementById("estinfo2").textContent=info;
   document.getElementById("stocks").innerHTML=stocksTable(o.stocks);
+  document.getElementById("ownlist").innerHTML=(o.stocks||[]).filter(r=>!S.own.has(r.ticker)).map(r=>`<option value="${r.ticker}">${esc(r.name||"")}</option>`).join("");
   if(first)loadMinis();
   document.getElementById("picks").innerHTML=advTable(e.picks);document.getElementById("ownadv").innerHTML=advTable(e.own_advice);
   document.getElementById("recnote").textContent=e.record||"";
@@ -263,9 +273,11 @@ function render(o){
 async function loadOverview(){try{const o=await j("/api/overview");render(o);S.ov=o}catch(e){document.getElementById("tape").textContent="A szerver nem válaszol. Fut még a fekete ablak? ("+e.message+")"}}
 
 document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if(h){const k=h.dataset.sort;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:k==="ticker"||k==="sector"?1:-1};if(S.ov)document.getElementById("stocks").innerHTML=stocksTable(S.ov.stocks);return}
+  const x=e.target.closest("[data-del]");if(x){editOwn(x.dataset.del,false);return}
   const b=e.target.closest("[data-tf],[data-t],[data-mode]");if(!b)return;
   if(b.dataset.mode)S.mode=b.dataset.mode;if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
+document.getElementById("ownform").addEventListener("submit",e=>{e.preventDefault();editOwn(document.getElementById("ownt").value,true)});
 loadOverview();loadChart();loadFund();
 setInterval(loadOverview,60000);
 setInterval(()=>{if(day()||S.tf==="1W")loadChart()},120000);

@@ -235,6 +235,20 @@ def test_server_overview_and_http(tmp_path, monkeypatch):
         monkeypatch.setattr(live, "fetch_chart", lambda t, tf: {"points": [1] if t == "NEW" else []})
         assert edit("aaa", True) == ["BBB", "AAA"]
         assert app.overview(ts("2026-11-27 12:00"))["estimate"]["picks"][-1]["own"]   # régi becslésnél is
+
+        def buy(**d):
+            q = urllib.request.Request(base + "/api/buy", json.dumps(d).encode(), {"Content-Type": "application/json"})
+            urllib.request.urlopen(q)
+            return {r["ticker"]: r for r in app.overview(ts("2026-11-27 12:00"))["stocks"]}["AAA"]
+        r = buy(t="AAA", date="2026-11-03", price="50", qty="2")
+        assert r["buy"]["pct"] == pytest.approx(r["price"] / 50 - 1)
+        assert r["buy"]["gain"] == pytest.approx(2 * (r["price"] - 50))
+        assert server.Dashboard(cfg).buys["AAA"] == {"date": "2026-11-03", "price": 50.0, "qty": 2.0}
+        assert buy(t="AAA", date="2026-11-03", price="50", qty="")["buy"]["gain"] is None
+        for bad in [{"price": "-1"}, {"price": "5", "qty": "-1"}, {"price": "5", "date": "2999-01-01"}, {"t": "CCC"}]:
+            with pytest.raises(urllib.error.HTTPError):
+                buy(**{"t": "AAA", "date": "2026-11-03", "price": "5", **bad})
+        assert buy(t="AAA")["buy"] is None
         assert edit("BBB", False) == ["AAA"] and "BBB" in app.tickers
         assert edit("new", True) == ["AAA", "NEW"] and "NEW" in app.tickers
         assert app.cfg["data"]["own_tickers"] == ["AAA", "NEW"]

@@ -12,6 +12,7 @@ A tulajdonos nem fejlesztő, magyarul kommunikálunk; minden szöveg a felülete
   A CIB-es Eurizon BUX-alap doboza: `dashboard/fund.py` (BAMOSZ árfolyam), beállítás: `dashboard.fund`.
 - Minden paraméter: `config/settings.yaml`. Saját részvények: `data.own_tickers` („saját” címke);
   a pultban szerkesztett lista (`data_cache/sajat_reszvenyek.json`) a gépen felülírja, a felhős becslés a configot látja.
+  Vételek (nap, ár, darab): `data_cache/sajat_vetelek.json`, magánadat, csak a gépen.
 
 ## Futtatás
 - Tesztek: `pytest` (hálózat nélkül futnak). Felhőben az NLTK letöltéshez `NLTK_ALLOW_PROXIED_URLOPEN=1` kell.

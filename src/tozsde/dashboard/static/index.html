@@ -37,7 +37,7 @@ h3{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:up
 .mini{background:var(--panel);padding:8px 10px;cursor:pointer}.mini:hover{background:#121721}
 .mini button{float:right;border:0;background:transparent;color:var(--muted);padding:0 6px}.mini button:hover{color:var(--down)}
 .buy{font-size:13px;cursor:default}.buy form{display:flex;flex-wrap:wrap;gap:6px;align-items:end;margin:4px 0}.buy label{font-size:11px;color:var(--muted)}
-.buy input,.buy form button{display:block;font:inherit;font-size:13px;float:none;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:3px 8px}.buy input{width:130px}
+.buy input,.buy form button{display:block;font:inherit;font-size:13px;float:none;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:3px 8px}.buy input{width:150px}.buy select{display:block;font:inherit;background:var(--bg);color:var(--fg);border:0;padding:0}
 #ownform{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #ownform input,#ownform button{font:inherit;font-size:13px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px 10px}
 .logo{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-weight:700;font-size:12px;color:#fff;vertical-align:middle}
@@ -202,11 +202,11 @@ const buyOf=t=>(((S.ov||{}).stocks||[]).find(r=>r.ticker===t)||{}).buy;
 function drawBuys(){let sum=0,cost=0;
   for(const t of S.own){const el=document.getElementById("buy"+t),b=buyOf(t);if(b&&b.gain!=null){sum+=b.gain;cost+=b.price*b.qty}
     if(!el||el.querySelector("form"))continue;
-    el.innerHTML=b?`<b class="num ${cls(b.pct)}">${b.pct==null?"nincs friss ár":pct(b.pct,2)+(b.gain==null?"":" · "+usd(b.gain))}</b> <span class="small">vétel: ${b.date.replace(/-/g,".")}. · ${fmt(b.price,2)} $${b.qty?` · ${b.qty.toLocaleString("hu-HU",{maximumFractionDigits:8})} db`:""}</span><button data-buy="${t}" title="Vétel módosítása" aria-label="${t} vétel módosítása">✎</button>`
+    el.innerHTML=b?`<b class="num ${cls(b.pct)}">${b.pct==null?"nincs friss ár":pct(b.pct,2)+(b.gain==null?"":" · "+usd(b.gain))}</b> <span class="small">vétel: ${b.date.replace(/-/g,".")}. · ${fmt(b.price,2)} $/db${b.qty?` · ${b.qty.toLocaleString("hu-HU",{maximumFractionDigits:8})} db`:""}</span><button data-buy="${t}" title="Vétel módosítása" aria-label="${t} vétel módosítása">✎</button>`
       :`<button data-buy="${t}" style="float:none;padding:0">+ Vétel megadása</button>`}
   document.getElementById("buysum").innerHTML=cost?`Összesen (ahol a darabszám is megvan): <b class="num ${cls(sum)}">${usd(sum)} (${pct(sum/cost,2)})</b> · dollárban, díjak és árfolyamváltás nélkül`:""}
 function buyForm(t){const b=buyOf(t)||{};
-  document.getElementById("buy"+t).innerHTML=`<form data-buyform="${t}"><label>Vétel napja<input type="date" name="date" value="${b.date||""}" max="${new Date().toLocaleDateString("sv")}" required></label><label>1 részvény ára ($)<input type="number" name="price" step="any" min="0" value="${b.price||""}" required></label><label>Darab (nem kötelező)<input type="number" name="qty" step="any" min="0" value="${b.qty||""}"></label><button>Mentés</button>${b.price?`<button type="button" data-buydel="${t}">Törlés</button>`:""}<button type="button" data-buycancel="${t}">Mégse</button></form>`}
+  document.getElementById("buy"+t).innerHTML=`<form data-buyform="${t}"><label>Vétel napja<input type="date" name="date" value="${b.date||""}" max="${new Date().toLocaleDateString("sv")}" required></label><label><select name="mode"><option value="sum">Összesen fizettem ($)</option><option value="one"${b.price&&!b.qty?" selected":""}>1 részvény ára ($)</option></select><input type="number" name="price" step="any" min="0" value="${b.price?+(b.price*(b.qty||1)).toFixed(b.qty?2:4):""}" required></label><label>Darab<input type="number" name="qty" step="any" min="0" value="${b.qty||""}"></label><button>Mentés</button>${b.price?`<button type="button" data-buydel="${t}">Törlés</button>`:""}<button type="button" data-buycancel="${t}">Mégse</button></form>`}
 async function editBuy(t,d){const m=document.getElementById("ownmsg");m.textContent="Mentés…";
   try{const r=await fetch("/api/buy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({t,...d})}),a=await r.json();
     if(!r.ok)throw new Error(a.error);
@@ -297,7 +297,9 @@ document.addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if
   const b=e.target.closest("[data-tf],[data-t],[data-mode]");if(!b)return;
   if(b.dataset.mode)S.mode=b.dataset.mode;if(b.dataset.tf)S.tf=b.dataset.tf;if(b.dataset.t)S.t=b.dataset.t;loadChart();window.scrollTo({top:0,behavior:"smooth"})});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.t){S.t=e.target.dataset.t;loadChart()}});
-document.getElementById("minis").addEventListener("submit",e=>{e.preventDefault();editBuy(e.target.dataset.buyform,Object.fromEntries(new FormData(e.target)))});
+document.getElementById("minis").addEventListener("submit",e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  if(d.mode==="sum"){if(!(d.qty>0)){document.getElementById("ownmsg").textContent="Az összeghez a darabszám is kell (a Revolut kiírja).";e.target.qty.focus();return}d.price=d.price/d.qty}
+  editBuy(e.target.dataset.buyform,d)});
 document.getElementById("ownform").addEventListener("submit",e=>{e.preventDefault();editOwn(document.getElementById("ownt").value,true)});
 loadOverview();loadChart();loadFund();
 setInterval(loadOverview,60000);

@@ -324,3 +324,21 @@ def test_fund_parse_and_summary():
     assert fund.summary(px, "2024-09-01", units=1000, invested=1100)["gain"] == pytest.approx(100)
     assert [y["year"] for y in s["years"]] == [2024, 2025]
     assert s["years"][0]["ret"] == pytest.approx(0.1) and s["years"][1]["ret"] == pytest.approx(1.2 / 1.1 - 1)
+
+
+def test_premarket_estimate_replaces_stale(tmp_path):
+    from tozsde.dashboard.estimates import outdated
+    st = EstimateStore(tmp_path)
+
+    def est(pre, before_open=True):
+        return {"target_date": "2026-11-30", "before_open": before_open, "all": [{"pre": pre}]}
+
+    st.save_first(est(0.0))
+    assert outdated(st.load("2026-11-30"), ts("2026-11-30 08:00"), "07:30")
+    assert not outdated(st.load("2026-11-30"), ts("2026-11-30 07:00"), "07:30")   # még korai
+    assert not outdated(st.load("2026-11-30"), ts("2026-11-30 10:00"), "07:30")   # már nyitva
+    assert not outdated(st.load("2026-11-30"), ts("2026-11-27 08:00"), "07:30")   # nem a célnap
+    assert st.save_first(est(0.01, before_open=False))["all"][0]["pre"] == 0.0    # nyitás után nem írja felül
+    assert st.save_first(est(0.01))["all"][0]["pre"] == 0.01
+    assert st.save_first(est(0.02))["all"][0]["pre"] == 0.01
+    assert not outdated(st.load("2026-11-30"), ts("2026-11-30 08:00"), "07:30")

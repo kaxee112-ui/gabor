@@ -4,8 +4,13 @@
 name: Becslés
 on:
   schedule:
+    # A GitHub az ütemezett futást órákat késve indítja (2026 dec.: 5–9 óra), ezért több,
+    # korábbi időpont is van. Ha nincs teendő (kész a nyitás előtti becslés), a futás kilép.
+    - cron: "45 4 * * 1-5"
+    - cron: "45 6 * * 1-5"
+    - cron: "45 8 * * 1-5"
+    - cron: "45 10 * * 1-5"
     - cron: "45 12 * * 1-5"   # 13:45 budapesti téli idő (nyitás 15:30)
-    - cron: "45 13 * * 1-5"   # tartalék, ha az első kimarad (ha már van becslés, nem csinál semmit)
   workflow_dispatch:
 permissions:
   contents: write

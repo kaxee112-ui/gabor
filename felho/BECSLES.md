@@ -1,6 +1,6 @@
-# Becslés: 2026-12-30
+# Becslés: 2026-12-31
 
-Készült: 2026-12-29 16:29 (budapesti idő), nyitás előtt.
+Készült: 2026-12-30 15:45 (budapesti idő), nyitás előtt.
 Nyitás előtti mozgás: még nincs benne.
 
 Tájékoztató ajánlás, nem garancia. Változás a nyitóárhoz képest zárásig.
@@ -8,36 +8,36 @@ Tájékoztató ajánlás, nem garancia. Változás a nyitóárhoz képest zárá
 ## Ajánlás: a 3 legerősebb jelzés (heti 2-3 kötéshez)
 | Részvény | Jelzés | Becslés | Sáv | Indoklás |
 |---|---|---|---|---|
-| GS | vétel ajánlott | +0,4% | -0,4% … +1,2% | Mellette: friss hírek pozitív (9 friss hír) · Ellene: csökkenő trend |
-| VZ | vétel ajánlott | +0,3% | -0,3% … +0,9% | Mellette: friss hírek pozitív (6 friss hír), emelkedő trend · Ellene: – |
-| LLY | vétel ajánlott | +0,3% | -0,4% … +0,9% | Mellette: friss hírek pozitív (7 friss hír) · Ellene: – |
+| LMT | vétel ajánlott | +0,4% | -0,3% … +1,2% | Mellette: friss hírek pozitív (5 friss hír), emelkedő trend · Ellene: – |
+| DIS | vétel ajánlott | +0,3% | -0,3% … +0,9% | Mellette: friss hírek pozitív (9 friss hír), emelkedő trend · Ellene: – |
+| WMT | vétel ajánlott | +0,3% | -0,3% … +0,8% | Mellette: friss hírek pozitív (10 friss hír), emelkedő trend · Ellene: – |
 
-Eddigi beválás (12 lezárt nap, kötésenként 0,25% költséggel): a jelzések 210/445 esetben mutattak jó irányt (47%), átlag nettó -0,36% kötésenként; a kiemeltek 19/34, átlag nettó +0,40%; mindent tartva átlag +0,65% naponta. Backtest (49 részvény, 1 év, költségekkel): a hírhangulat +0,7%, a sima tartás +9,2%, vagyis eddig egyik jel sem verte a tartást.
+Eddigi beválás (13 lezárt nap, kötésenként 0,25% költséggel): a jelzések 231/488 esetben mutattak jó irányt (47%), átlag nettó -0,30% kötésenként; a kiemeltek 20/37, átlag nettó +0,36%; mindent tartva átlag +0,58% naponta. Backtest (49 részvény, 1 év, költségekkel): a hírhangulat +0,7%, a sima tartás +9,2%, vagyis eddig egyik jel sem verte a tartást.
 
 ## Várható nyertesek
 | Részvény | Jelzés | Becslés | Sáv | Indoklás |
 |---|---|---|---|---|
-| GEV | vétel ajánlott | +0,6% | -1,4% … +2,5% | Mellette: friss hírek pozitív (7 friss hír) · Ellene: – |
-| META | vétel ajánlott | +0,5% | -0,7% … +1,6% | Mellette: friss hírek pozitív (29 friss hír), emelkedő trend · Ellene: – |
-| MU | vétel ajánlott | +0,4% | -2,3% … +3,1% | Mellette: friss hírek pozitív (44 friss hír) · Ellene: csökkenő trend |
-| GS | vétel ajánlott | +0,4% | -0,4% … +1,2% | Mellette: friss hírek pozitív (9 friss hír) · Ellene: csökkenő trend |
-| GOOGL | vétel ajánlott | +0,4% | -0,9% … +1,7% | Mellette: friss hírek pozitív (35 friss hír) · Ellene: csökkenő trend |
+| AMD | vétel ajánlott | +0,7% | -2,0% … +3,3% | Mellette: friss hírek pozitív (19 friss hír) · Ellene: – |
+| NVDA (saját) | vétel ajánlott | +0,6% | -1,6% … +2,7% | Mellette: friss hírek pozitív (95 friss hír) · Ellene: csökkenő trend |
+| TSLA (saját) | vétel ajánlott | +0,5% | -1,2% … +2,1% | Mellette: friss hírek pozitív (23 friss hír), emelkedő trend · Ellene: – |
+| IBM | vétel ajánlott | +0,4% | -0,9% … +1,8% | Mellette: friss hírek pozitív (5 friss hír), emelkedő trend · Ellene: – |
+| LMT | vétel ajánlott | +0,4% | -0,3% … +1,2% | Mellette: friss hírek pozitív (5 friss hír), emelkedő trend · Ellene: – |
 
 ## Várható vesztesek
 | Részvény | Jelzés | Becslés | Sáv | Indoklás |
 |---|---|---|---|---|
-| AMAT | eladás ajánlott | -0,7% | -2,9% … +1,5% | Mellette: friss hírek negatív (9 friss hír), csökkenő trend · Ellene: – |
-| KLAC | eladás ajánlott | -0,7% | -2,9% … +1,5% | Mellette: friss hírek negatív (8 friss hír), csökkenő trend · Ellene: – |
-| TSLA (saját) | eladás ajánlott | -0,7% | -2,4% … +1,0% | Mellette: friss hírek negatív (30 friss hír) · Ellene: emelkedő trend |
-| CRM | eladás ajánlott | -0,6% | -1,5% … +0,4% | Mellette: friss hírek negatív (7 friss hír) · Ellene: – |
-| CRWD | eladás ajánlott | -0,4% | -2,7% … +1,9% | Mellette: friss hírek negatív (9 friss hír) · Ellene: emelkedő trend |
+| LRCX | eladás ajánlott | -1,3% | -3,6% … +0,9% | Mellette: friss hírek negatív (9 friss hír), csökkenő trend · Ellene: – |
+| AMAT | eladás ajánlott | -1,3% | -3,4% … +0,9% | Mellette: friss hírek negatív (6 friss hír), csökkenő trend · Ellene: – |
+| INTC | eladás ajánlott | -1,1% | -3,3% … +1,1% | Mellette: friss hírek negatív (13 friss hír), csökkenő trend · Ellene: – |
+| CRWD | eladás ajánlott | -0,8% | -3,1% … +1,5% | Mellette: friss hírek negatív (16 friss hír) · Ellene: emelkedő trend |
+| GOOGL | eladás ajánlott | -0,8% | -2,0% … +0,5% | Mellette: friss hírek negatív (64 friss hír), csökkenő trend · Ellene: – |
 
 ## Saját részvények
 | Részvény | Jelzés | Becslés | Sáv | Indoklás |
 |---|---|---|---|---|
-| TSLA (saját) | eladás ajánlott | -0,7% | -2,4% … +1,0% | Mellette: friss hírek negatív (30 friss hír) · Ellene: emelkedő trend |
 | RBLX (saját) | tartás | +0,0% | -1,6% … +1,6% | Nincs jelzés: gyenge hírhangulat, kevés friss hír (0) |
-| SPCX (saját) | tartás | +0,0% | -1,3% … +1,3% | Nincs jelzés: gyenge hírhangulat |
-| NVDA (saját) | vétel ajánlott | +0,3% | -1,8% … +2,5% | Mellette: friss hírek pozitív (108 friss hír) · Ellene: csökkenő trend |
+| SPCX (saját) | vétel ajánlott | +0,2% | -1,0% … +1,4% | Mellette: friss hírek pozitív (34 friss hír) · Ellene: – |
+| TSLA (saját) | vétel ajánlott | +0,5% | -1,2% … +2,1% | Mellette: friss hírek pozitív (23 friss hír), emelkedő trend · Ellene: – |
+| NVDA (saját) | vétel ajánlott | +0,6% | -1,6% … +2,7% | Mellette: friss hírek pozitív (95 friss hír) · Ellene: csökkenő trend |
 
-Tartás (nincs jelzés): 71 részvény.
+Tartás (nincs jelzés): 68 részvény.
